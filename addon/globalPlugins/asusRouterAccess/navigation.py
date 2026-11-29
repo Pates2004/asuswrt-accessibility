@@ -997,22 +997,21 @@ class RouterNavigation:
             return None
         focus = api.getFocusObject()
         try:
+            native = self.next_native_tab(direction, caret)
+            if native is not None:
+                if native.obj == focus:
+                    native.moveTo()
+                    native.report()
+                else:
+                    native.obj.setFocus()
+                return True
             relative = self.buffer.makeTextInfo(focus).compareEndPoints(caret, "startToStart")
             if (relative < 0 and direction == "next") or (relative > 0 and direction == "previous"):
-                # Browser focus is on the entry side. Let native Tab leave the menu.
+                # Native Tab leaves the document when no verified control remains.
                 import wx
 
                 wx.CallLater(110, self.skip_transport_tab, direction)
-                return False
-            native = self.next_native_tab(direction, caret)
-            if native is None:
-                return False
-            if native.obj == focus:
-                native.moveTo()
-                native.report()
-            else:
-                native.obj.setFocus()
-            return True
+            return False
         except (AttributeError, COMError, LookupError):
             return None
 
