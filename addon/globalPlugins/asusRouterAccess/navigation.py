@@ -1,6 +1,7 @@
 from functools import lru_cache
 from itertools import islice
 from urllib.parse import urlsplit
+from weakref import WeakSet
 
 import addonHandler
 import api
@@ -27,6 +28,7 @@ CLICK = "IAccessibleAction_click"
 SETTINGS = "asusRouterAccess"
 MENU_NAME_MODES = ("addon", "router", "both")
 MENU_LANDMARK_IDS = ("mainMenu", "tabMenu")
+ROUTER_NAVIGATIONS = WeakSet()
 HEADING_LEVELS = {
     "formfonttitle": 1, "login-title-desc": 1, "pageTitle": 1, "titleMain": 1,
     "menu_Split": 2, "rog-title": 2, "formfontsubtitle": 2, "profile_setting_title": 2,
@@ -383,6 +385,8 @@ class RouterTextInfo:
         parts = super().getTextWithFields(formatConfig)
         # NVDA passes a copied dictionary to speech, and an AggregatedSection to braille.
         # Keep the underlying text and its offsets for selection and braille routing.
+        if not getattr(self.obj, "asus_router_navigation", None):
+            return parts
         if not isinstance(formatConfig, dict) or formatConfig.get("extraDetail"):
             return parts
 
@@ -420,6 +424,7 @@ class RouterTextInfo:
     def getControlFieldSpeech(self, attrs, ancestorAttrs, fieldType, formatConfig=None, extraDetail=False, reason=None):
         if (
             not extraDetail
+            and getattr(self.obj, "asus_router_navigation", None)
             and is_menu_entry(attrs)
             and reason in (OutputReason.CARET, OutputReason.FOCUS, OutputReason.QUICKNAV, OutputReason.SAYALL)
         ):
@@ -458,10 +463,12 @@ class RouterTextInfo:
 
     def _normalizeControlField(self, attrs):
         attrs = super()._normalizeControlField(attrs)
+        controller = getattr(self.obj, "asus_router_navigation", None)
+        if controller is None:
+            return attrs
         element_id = attrs.get(ID, "")
         style = attrs.get(CLASS, "").split()
         if LIVE_STATE_CLASSES.intersection(style):
-            controller = self.obj.asus_router_navigation
             current = controller.object_for_field(attrs)
             try:
                 live_classes = getattr(current, "IA2Attributes", {}).get("class", "")
@@ -510,7 +517,6 @@ class RouterTextInfo:
                 attrs["level"] = str(level)
                 attrs["_asusRouterType"] = "heading"
         if role in FIELD_ROLES:
-            controller = self.obj.asus_router_navigation
             known = known_field_label(controller.path, element_id, style, role)
             if controller.path == QIS_PATH and known:
                 attrs["name"] = known
@@ -530,14 +536,17 @@ class RouterTextInfo:
 
 
 class RouterNavigation:
-    def __init__(self, buffer):
+    def __init__(self, buffer, configured_address):
         self.buffer = buffer
+        self.configured_address = configured_address
         self.path = urlsplit(buffer.documentConstantIdentifier).path
+        self.standard_text_info = buffer.TextInfo
         self.standard_nodes = buffer._iterNodesByType
         self.standard_activate = buffer._activatePosition
         self.label_cache = {}
         buffer.router_is_login = self.path == LOGIN_PATH
-        buffer.TextInfo = router_text_info_class(buffer.TextInfo)
+        self.text_info = router_text_info_class(self.standard_text_info)
+        buffer.TextInfo = self.text_info
         buffer._iterNodesByType = self.iter_nodes
         buffer._activatePosition = self.activate_position
         if self.path != QIS_PATH:
@@ -545,6 +554,28 @@ class RouterNavigation:
             buffer._tabOverride = self.tab_override
             self.standard_alternative_script = buffer.getAlternativeScript
             buffer.getAlternativeScript = self.alternative_tab_script
+        ROUTER_NAVIGATIONS.add(self)
+
+    @property
+    def is_attached(self):
+        return getattr(self.buffer, "asus_router_navigation", None) is self
+
+    def detach(self):
+        buffer = self.buffer
+        if buffer.TextInfo is self.text_info:
+            buffer.TextInfo = self.standard_text_info
+        if buffer._iterNodesByType == self.iter_nodes:
+            buffer._iterNodesByType = self.standard_nodes
+        if buffer._activatePosition == self.activate_position:
+            buffer._activatePosition = self.standard_activate
+        if buffer._tabOverride == self.tab_override:
+            buffer._tabOverride = self.standard_tab
+        if buffer.getAlternativeScript == self.alternative_tab_script:
+            buffer.getAlternativeScript = self.standard_alternative_script
+        if self.is_attached:
+            del buffer.asus_router_navigation
+            del buffer.router_is_login
+        ROUTER_NAVIGATIONS.discard(self)
 
     def object_for_field(self, attrs):
         try:
@@ -601,13 +632,15 @@ class RouterNavigation:
 
     def iter_nodes(self, nodeType, direction="next", pos=None):
         standard = self.standard_nodes(nodeType, direction, pos)
-        if direction == "up" or nodeType not in (
+        if not self.is_attached or direction == "up" or nodeType not in (
             "link", "unvisitedLink", "button", "formField", "heading", "heading1", "heading2", "landmark"
         ):
             return standard
         return browseMode.mergeQuickNavItemIterators((standard, self._router_items(nodeType, direction, pos)), direction)
 
     def tab_override(self, direction):
+        if not self.is_attached:
+            return self.standard_tab(direction)
         if self.buffer.router_is_login:
             if direction == "next" and self.tab_to_login_button():
                 return True
@@ -618,7 +651,7 @@ class RouterNavigation:
         return self.standard_tab(direction)
 
     def alternative_tab_script(self, gesture, original):
-        if self.buffer.passThrough:
+        if self.is_attached and self.buffer.passThrough:
             if original == self.buffer.script_tab:
                 return self.login_tab if self.buffer.router_is_login else self.menu_next_tab
             if original == self.buffer.script_shiftTab and not self.buffer.router_is_login:
@@ -648,6 +681,8 @@ class RouterNavigation:
         gesture.send()
 
     def tab_to_menu(self, direction, caret):
+        if not self.is_attached:
+            return False
         current = caret.copy()
         current.expand(textInfos.UNIT_CHARACTER)
         native = next(self.standard_nodes("focusable", direction, caret), None)
@@ -681,6 +716,8 @@ class RouterNavigation:
     login_tab.ignoreTreeInterceptorPassThrough = True
 
     def tab_to_login_button(self):
+        if not self.is_attached:
+            return False
         focus = api.getFocusObject()
         if focus.treeInterceptor is not self.buffer or focus.role != Role.EDITABLETEXT:
             return False
@@ -710,7 +747,7 @@ class RouterNavigation:
         return True
 
     def report_qis_validation(self):
-        if api.getFocusObject().treeInterceptor is not self.buffer or not self.buffer.isReady:
+        if not self.is_attached or api.getFocusObject().treeInterceptor is not self.buffer or not self.buffer.isReady:
             return
         matches = self.buffer._iterNodesByAttribs(
             {CLASS: [VBufStorage_findMatch_word("hint")]}, "next", None, "formField",
@@ -723,6 +760,8 @@ class RouterNavigation:
             ui.message(message)
 
     def activate_position(self, obj=None, info=None):
+        if not self.is_attached:
+            return self.standard_activate(obj=obj, info=info)
         probe = info.copy() if info is not None else self.buffer.makeTextInfo(textInfos.POSITION_CARET)
         probe.collapse()
         probe.expand(textInfos.UNIT_CHARACTER)
@@ -762,16 +801,30 @@ def update_focused_document(obj, configured_address):
     buffer = obj.treeInterceptor
     if not isinstance(buffer, Gecko_ia2):
         return
-    if not getattr(buffer, "asus_router_navigation", None):
+    controller = getattr(buffer, "asus_router_navigation", None)
+    if controller is None or controller.configured_address != configured_address:
         if not is_router_document(buffer.documentConstantIdentifier, configured_address):
+            if controller is not None:
+                controller.detach()
             return
-        buffer.asus_router_navigation = RouterNavigation(buffer)
-        log.info("ASUS Router Access enabled in %s", obj.appModule.appName)
+        if controller is None:
+            controller = buffer.asus_router_navigation = RouterNavigation(buffer, configured_address)
+            log.info("ASUS Router Access enabled in %s", obj.appModule.appName)
+        else:
+            controller.configured_address = configured_address
     if obj.role not in FIELD_ROLES or (obj.name or "").strip():
         return
     try:
-        label = field_label(obj, buffer.asus_router_navigation.path)
+        label = field_label(obj, controller.path)
     except (COMError, AttributeError, LookupError, NotImplementedError):
         return
     if label:
         obj.name = label
+
+
+def detach_router_documents(configured_address=None):
+    for controller in tuple(ROUTER_NAVIGATIONS):
+        if configured_address is None or not is_router_document(
+            controller.buffer.documentConstantIdentifier, configured_address,
+        ):
+            controller.detach()

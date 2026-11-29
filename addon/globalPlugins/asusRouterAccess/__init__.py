@@ -13,7 +13,13 @@ import ui
 import wx
 
 from .address import DEFAULT_ADDRESS, normalize_address
-from .navigation import MENU_NAME_MODES, SETTINGS, router_overlay_class, update_focused_document
+from .navigation import (
+    MENU_NAME_MODES,
+    SETTINGS,
+    detach_router_documents,
+    router_overlay_class,
+    update_focused_document,
+)
 
 
 addonHandler.initTranslation()
@@ -85,9 +91,12 @@ class RouterSettingsPanel(SettingsPanel):
     def onSave(self):
         address = normalize_address(self.address.GetValue())
         settings = config.conf[SETTINGS]
+        previous_address = settings["address"]
         settings["address"] = address
         settings["menuNameMode"] = MENU_NAME_MODES[self.menu_names.GetSelection()]
         settings["menuRoleFirst"] = self.menu_order.GetSelection() == 0
+        if address != previous_address:
+            detach_router_documents(address)
         self.address.ChangeValue(address)
 
     def open_panel(self, event):
@@ -125,6 +134,7 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
         NVDASettingsDialog.categoryClasses.append(RouterSettingsPanel)
 
     def terminate(self):
+        detach_router_documents()
         NVDASettingsDialog.categoryClasses.remove(RouterSettingsPanel)
         super().terminate()
 
