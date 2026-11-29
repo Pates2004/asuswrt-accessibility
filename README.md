@@ -33,7 +33,7 @@ W trybie przeglądania NVDA:
 
 `Tab` i `Shift+Tab` uwzględniają pozycje menu i zakładek ASUSWRT. Kiedy pozycja nie obsługuje fizycznego fokusu, NVDA przechodzi do niej w trybie przeglądania. Na logowaniu `Tab` prowadzi z ostatniego pola do **Zaloguj się**, a `Enter` wysyła formularz. Dwie techniczne ramki na początku logowania są odczytywane zgodnie z ustawieniami NVDA.
 
-W kreatorze pierwszej konfiguracji dodatek nazywa pola administratora i sieci Wi-Fi oraz pomaga odczytać komunikaty walidacji. Ustawienia Aura RGB są na pulpicie. Diody systemowe mają osobny przełącznik w **AiMesh → Ustawienia systemowe**.
+W Szybkiej konfiguracji Internetu użyj `Tab` i `Shift+Tab`, aby przechodzić po polach oraz przyciskach kreatora, w tym „Poprzedni” i „Następny”. Wciśnij `Enter`, aby użyć przycisku. Dodatek nazywa pola administratora i sieci Wi-Fi, także przy rozdzieleniu pasm, oraz odczytuje komunikaty walidacji. Ustawienia Aura RGB są na pulpicie. Diody systemowe mają osobny przełącznik w **AiMesh → Ustawienia systemowe**.
 
 Na pulpicie, w monitorze przepustowości, analizatorze ruchu i monitorze ruchu w czasie rzeczywistym użyj `B`, aby znaleźć przycisk z pomiarami. `Enter` otwiera listę z aktualnie dostępnymi wartościami. Na pulpicie lista obejmuje też próbki wysyłania i pobierania z czasem pomiaru, kiedy wykres udostępnia tabelę danych. W monitorze ruchu w czasie rzeczywistym lista zawiera oznaczenia skali wykresu. Czytaj kolejne pomiary strzałkami i zamknij listę klawiszem `Esc`.
 

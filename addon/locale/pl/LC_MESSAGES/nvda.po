@@ -252,6 +252,18 @@ msgstr "Nazwa głównej sieci Wi-Fi"
 msgid "Main Wi-Fi password"
 msgstr "Hasło głównej sieci Wi-Fi"
 
+msgid "5 GHz Wi-Fi network name"
+msgstr "Nazwa sieci Wi-Fi 5 GHz"
+
+msgid "5 GHz Wi-Fi password"
+msgstr "Hasło sieci Wi-Fi 5 GHz"
+
+msgid "MLO network name"
+msgstr "Nazwa sieci MLO"
+
+msgid "MLO network password"
+msgstr "Hasło sieci MLO"
+
 msgid "Malicious websites"
 msgstr "Złośliwe witryny"
 

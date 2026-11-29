@@ -17,7 +17,7 @@ from virtualBuffers import VBufStorage_findMatch_notEmpty, VBufStorage_findMatch
 from virtualBuffers.gecko_ia2 import Gecko_ia2
 
 from .address import is_router_document
-from .charts import chart_anchor_title, show_chart
+from .charts import CHARTS, chart_anchor_title, show_chart
 from .vpn_state import VPN_SERVER_PATH, VPN_SWITCH_CLASS, visible_switch_state
 
 
@@ -118,6 +118,10 @@ FIELD_NAMES = {
     "http_passwd_confirm": _("Confirm the administrator password"),
     "wireless_ssid_0": _("Main Wi-Fi network name"),
     "wireless_key_0": _("Main Wi-Fi password"),
+    "wireless_ssid_1": _("5 GHz Wi-Fi network name"),
+    "wireless_key_1": _("5 GHz Wi-Fi password"),
+    "wireless_ssid_MLO": _("MLO network name"),
+    "wireless_key_MLO": _("MLO network password"),
     "wireless_ssid_IoT": _("IoT network name"),
     "wireless_key_IoT": _("IoT network password"),
     "wireless_checkbox": _("Separate the 2.4 GHz and 5 GHz networks"),
@@ -189,8 +193,19 @@ AIMESH_CATEGORIES = {
     "manage": _("Manage AiMesh device"),
 }
 VIRTUAL_TAB_CLASSES = {
-    VPN_SERVER_PATH: VPN_SWITCH_CLASS,
-    "/AiMesh.asp": "category_bg",
+    QIS_PATH: ("desktop_abortBtn", "mobile_abortBtn", "mobileAbort", *sorted(QIS_SUBMIT_CLASSES), "secureInput",
+               "defpass_guideline_title_container"),
+    VPN_SERVER_PATH: (VPN_SWITCH_CLASS,),
+    "/AiMesh.asp": ("category_bg",),
+    "/AdaptiveQoS_Bandwidth_Monitor.asp": ("qos_tab", "clientIcon"),
+    "/Advanced_VPNClient_Content.asp": ("svr_list_add_icon",),
+    "/SDN.asp": ("profile_item_container",),
+}
+VIRTUAL_TAB_IDS = {
+    QIS_PATH: ("welcome_button",),
+    VPN_SERVER_PATH: ("vpns_clientlist_add",),
+    "/adGuard_DNS.asp": ("adguard_enable",),
+    "/AiProtection_HomeProtection.asp": ("ark_mals_switch", "ark_adblock_switch", "ark_tracker_switch"),
 }
 AIMESH_SWITCH_NAMES = {
     "newob_auto": _("AiMesh node Ethernet auto setup"),
@@ -723,11 +738,10 @@ class RouterNavigation:
         buffer.TextInfo = self.text_info
         buffer._iterNodesByType = self.iter_nodes
         buffer._activatePosition = self.activate_position
-        if self.path != QIS_PATH:
-            self.standard_tab = buffer._tabOverride
-            buffer._tabOverride = self.tab_override
-            self.standard_alternative_script = buffer.getAlternativeScript
-            buffer.getAlternativeScript = self.alternative_tab_script
+        self.standard_tab = buffer._tabOverride
+        buffer._tabOverride = self.tab_override
+        self.standard_alternative_script = buffer.getAlternativeScript
+        buffer.getAlternativeScript = self.alternative_tab_script
         ROUTER_NAVIGATIONS.add(self)
 
     @property
@@ -854,9 +868,10 @@ class RouterNavigation:
             caret = self.buffer.makeTextInfo(textInfos.POSITION_CARET)
             if self.tab_to_virtual_control(direction, caret):
                 return True
-            exit_result = self.tab_out_of_virtual_control(direction, caret)
-            if exit_result is not None:
-                return exit_result
+            if self.path != QIS_PATH:
+                exit_result = self.tab_out_of_virtual_control(direction, caret)
+                if exit_result is not None:
+                    return exit_result
         return self.standard_tab(direction)
 
     def alternative_tab_script(self, gesture, original):
@@ -879,37 +894,47 @@ class RouterNavigation:
 
     def menu_tab_from_focus(self, gesture, direction):
         focus = api.getFocusObject()
-        if focus.treeInterceptor is self.buffer and focus.role not in FIELD_ROLES:
+        if focus.treeInterceptor is self.buffer:
             try:
                 caret = self.buffer.makeTextInfo(focus)
                 caret.collapse()
-                if self.tab_to_virtual_control(direction, caret):
+                if self.tab_to_virtual_control(direction, caret, include_menu=focus.role not in FIELD_ROLES):
                     return
             except (COMError, AttributeError, LookupError):
                 pass
         gesture.send()
 
     def is_virtual_tab_control(self, field):
-        style = VIRTUAL_TAB_CLASSES.get(self.path)
+        if field.get("_asusRouterType") != "button":
+            return False
+        if field.get("_asusRouterChart") or field.get(ID) in VIRTUAL_TAB_IDS.get(self.path, ()):
+            return True
         return (
-            style is not None
-            and field.get("_asusRouterType") == "button"
-            and style in field.get(CLASS, "").split()
+            any(style in VIRTUAL_TAB_CLASSES.get(self.path, ()) for style in field.get(CLASS, "").split())
             and (self.path != "/AiMesh.asp" or field.get(ID) in AIMESH_CATEGORIES)
         )
 
-    def tab_to_virtual_control(self, direction, caret):
+    def tab_to_virtual_control(self, direction, caret, include_menu=True):
         if not self.is_attached:
+            return False
+        include_menu = include_menu and self.path != QIS_PATH
+        styles = VIRTUAL_TAB_CLASSES.get(self.path, ())
+        identifiers = VIRTUAL_TAB_IDS.get(self.path, ())
+        if self.path in CHARTS:
+            identifiers += CHARTS[self.path][0]
+        queries = []
+        if styles:
+            queries.append({CLASS: [VBufStorage_findMatch_word(style) for style in styles]})
+        if identifiers:
+            queries.append({ID: list(identifiers)})
+        if not queries and not include_menu:
             return False
         current = caret.copy()
         current.expand(textInfos.UNIT_CHARACTER)
         native = self.next_native_tab(direction, caret)
-        candidates = self._router_items("link", direction, caret)
-        style = VIRTUAL_TAB_CLASSES.get(self.path)
-        if style is not None:
-            controls = self.buffer._iterNodesByAttribs(
-                {CLASS: [VBufStorage_findMatch_word(style)]}, direction, caret, "button",
-            )
+        candidates = self._router_items("link", direction, caret) if include_menu else iter(())
+        if queries:
+            controls = self.buffer._iterNodesByAttribs(queries, direction, caret, "button")
             candidates = browseMode.mergeQuickNavItemIterators((candidates, controls), direction)
         for item in candidates:
             if native is not None and not (item < native if direction == "next" else native < item):
@@ -918,7 +943,7 @@ class RouterNavigation:
                 continue
             try:
                 field = item.textInfo._getControlFieldAttribs(*item.vbufFieldIdentifier)
-                if State.UNAVAILABLE in field["states"]:
+                if field.get("isHidden") or State.UNAVAILABLE in field["states"]:
                     continue
                 is_virtual_control = self.is_virtual_tab_control(field) or (is_menu_entry(field) and any(
                     isinstance(part, textInfos.FieldCommand)

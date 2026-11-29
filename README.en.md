@@ -31,7 +31,7 @@ An NVDA add-on for navigating the [ASUSWRT](https://www.asus.com/content/asuswrt
 
 `Tab` and `Shift+Tab` include ASUSWRT menu items and tabs. NVDA moves to those items in browse mode when they cannot receive browser focus. On the login screen, `Tab` moves from the last field to **Log in**, and `Enter` submits the form. NVDA reports the technical frames at the top of the login page according to its usual settings.
 
-The first-time setup wizard includes labels for administrator and Wi-Fi fields and can announce form validation messages. Aura RGB controls are on the router dashboard. The system LEDs use a separate switch in **AiMesh → System Settings**.
+In Quick Internet Setup, use `Tab` and `Shift+Tab` to move through form fields and buttons such as Previous and Next. Press `Enter` to activate a button. The wizard includes labels for administrator and Wi-Fi fields, including separate bands, and can announce validation messages. Aura RGB controls are on the router dashboard. The system LEDs use a separate switch in **AiMesh → System Settings**.
 
 On the dashboard, Bandwidth Monitor, Traffic Analyzer, and real-time traffic monitor, use `B` to find the measurements button. Press `Enter` to open a list of the currently available measurements. The dashboard list includes timestamped upload and download samples whenever the chart provides a data table. The real-time monitor list includes the chart scale marks. Use the arrow keys to read each row and `Esc` to close the list.
 
