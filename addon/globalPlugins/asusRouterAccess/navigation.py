@@ -372,6 +372,10 @@ def is_menu_entry(field):
     return field.get("role") == Role.LINK and field.get(ID, "").endswith(("_menu", "_tab"))
 
 
+def is_transport_frame(field):
+    return field.get(ID) == "hidden_frame" and field.get(TAG) == "iframe" and State.OFFSCREEN in field["states"]
+
+
 def menu_spoken_name(addon_name, router_name, mode):
     if not addon_name or mode == "router":
         return router_name
@@ -380,45 +384,106 @@ def menu_spoken_name(addon_name, router_name, mode):
     return addon_name
 
 
+def is_game_tile(field):
+    return field.get("role") == Role.BUTTON and "gameImage" in field.get(CLASS, "").split()
+
+
+def control_ranges(parts, matches):
+    depth = 0
+    for index, part in enumerate(parts):
+        if not isinstance(part, textInfos.FieldCommand):
+            continue
+        if part.command == "controlStart":
+            if not depth:
+                if not matches(part.field):
+                    continue
+                start, field = index, part.field
+            depth += 1
+        elif part.command == "controlEnd" and depth:
+            depth -= 1
+            if not depth:
+                yield start, index, field
+
+
+def text_indexes(parts, start, end):
+    return [index for index in range(start, end) if isinstance(parts[index], str)]
+
+
+def joined_text(parts, indexes):
+    return " ".join("".join(parts[index] for index in indexes).split())
+
+
+def hide_repeated_game_thumbnails(parts):
+    for start, end, _ in control_ranges(parts, is_game_tile):
+        tile_parts = parts[start:end]
+        for image_start, image_end, image in control_ranges(tile_parts, lambda field: field.get(TAG) == "img"):
+            caption = joined_text(tile_parts, text_indexes(tile_parts, image_end + 1, len(tile_parts)))
+            image_text = text_indexes(tile_parts, image_start + 1, image_end)
+            if caption and caption == image.get("description") and joined_text(tile_parts, image_text) == "Image":
+                image["isHidden"] = True
+                for index in image_text:
+                    parts[start + index] = ""
+
+
 class RouterTextInfo:
+    def _getUnitOffsets(self, unit, offset):
+        start, end = super()._getUnitOffsets(unit, offset)
+        if unit != textInfos.UNIT_LINE or start == end:
+            return start, end
+        controller = getattr(self.obj, "asus_router_navigation", None)
+        if controller is None or controller.path in (LOGIN_PATH, QIS_PATH):
+            return start, end
+        # Keep a complete action together when ASUSWRT splits its caption into layout lines.
+        fields = [
+            part.field for part in self._getFieldsInRange(start, end)
+            if isinstance(part, textInfos.FieldCommand) and part.command == "controlStart"
+        ]
+        menu = any(field.get(ID) in MENU_LANDMARK_IDS for field in fields)
+        games = controller.path == "/GameDashboard.asp" and any(field.get(ID) == "gameList" for field in fields)
+        if not menu and not games:
+            return start, end
+        for field in fields:
+            if not ((menu and is_menu_entry(field)) or (games and is_game_tile(field))):
+                continue
+            try:
+                entry_start, entry_end = self._getOffsetsFromFieldIdentifier(
+                    int(field["controlIdentifier_docHandle"]), int(field["controlIdentifier_ID"]),
+                )
+            except (KeyError, LookupError, ValueError):
+                continue
+            if entry_start <= offset < entry_end:
+                return entry_start, entry_end
+            if entry_end <= offset:
+                start = max(start, entry_end)
+            elif offset < entry_start:
+                end = min(end, entry_start)
+        return start, end
+
     def getTextWithFields(self, formatConfig=None):
         parts = super().getTextWithFields(formatConfig)
         # NVDA passes a copied dictionary to speech, and an AggregatedSection to braille.
         # Keep the underlying text and its offsets for selection and braille routing.
-        if not getattr(self.obj, "asus_router_navigation", None):
+        controller = getattr(self.obj, "asus_router_navigation", None)
+        if controller is None:
             return parts
         if not isinstance(formatConfig, dict) or formatConfig.get("extraDetail"):
             return parts
-
-        menu_field = None
-        text_indexes = []
-        depth = 0
-        for index, part in enumerate(parts):
-            if isinstance(part, textInfos.FieldCommand):
-                if part.command == "controlStart":
-                    if menu_field is None:
-                        if not is_menu_entry(part.field):
-                            continue
-                        menu_field = part.field
-                        text_indexes = []
-                    depth += 1
-                elif part.command == "controlEnd" and menu_field is not None:
-                    depth -= 1
-                    if not depth:
-                        raw_name = " ".join("".join(parts[i] for i in text_indexes).split())
-                        if raw_name:
-                            menu_field.pop("name", None)
-                            addon_name = LINK_NAMES.get(menu_field.get(ID))
-                            whole_link = all(menu_field.get(bound) in (True, "1") for bound in ("_startOfNode", "_endOfNode"))
-                            if addon_name and whole_link:
-                                name = menu_spoken_name(addon_name, raw_name, config.conf[SETTINGS]["menuNameMode"])
-                                if name != raw_name:
-                                    parts[text_indexes[0]] = name
-                                    for rest in text_indexes[1:]:
-                                        parts[rest] = ""
-                        menu_field = None
-            elif menu_field is not None:
-                text_indexes.append(index)
+        for start, end, field in control_ranges(parts, is_menu_entry):
+            indexes = text_indexes(parts, start + 1, end)
+            raw_name = joined_text(parts, indexes)
+            if not raw_name:
+                continue
+            field.pop("name", None)
+            addon_name = LINK_NAMES.get(field.get(ID))
+            whole_link = all(field.get(bound) in (True, "1") for bound in ("_startOfNode", "_endOfNode"))
+            if addon_name and whole_link:
+                name = menu_spoken_name(addon_name, raw_name, config.conf[SETTINGS]["menuNameMode"])
+                if name != raw_name:
+                    parts[indexes[0]] = name
+                    for index in indexes[1:]:
+                        parts[index] = ""
+        if controller.path == "/GameDashboard.asp":
+            hide_repeated_game_thumbnails(parts)
         return parts
 
     def getControlFieldSpeech(self, attrs, ancestorAttrs, fieldType, formatConfig=None, extraDetail=False, reason=None):
@@ -648,6 +713,9 @@ class RouterNavigation:
             caret = self.buffer.makeTextInfo(textInfos.POSITION_CARET)
             if self.tab_to_menu(direction, caret):
                 return True
+            exit_result = self.tab_out_of_menu(direction, caret)
+            if exit_result is not None:
+                return exit_result
         return self.standard_tab(direction)
 
     def alternative_tab_script(self, gesture, original):
@@ -685,7 +753,7 @@ class RouterNavigation:
             return False
         current = caret.copy()
         current.expand(textInfos.UNIT_CHARACTER)
-        native = next(self.standard_nodes("focusable", direction, caret), None)
+        native = self.next_native_tab(direction, caret)
         for item in self._router_items("link", direction, caret):
             if native is not None and not (item < native if direction == "next" else native < item):
                 break
@@ -708,6 +776,77 @@ class RouterNavigation:
                 item.report()
                 return True
         return False
+
+    def next_native_tab(self, direction, caret):
+        return next((
+            item for item in self.standard_nodes("focusable", direction, caret)
+            if not self.is_empty_transport_frame(item)
+        ), None)
+
+    def is_empty_transport_frame(self, item):
+        try:
+            info = item.textInfo
+            field = info._getControlFieldAttribs(*item.vbufFieldIdentifier)
+            if is_transport_frame(field):
+                return info.text.strip() in ("", "about:blank")
+            # Reverse lookup can return the nested document at the same offset as its iframe.
+            if field["role"] == Role.DOCUMENT and State.OFFSCREEN in field["states"]:
+                return info.text.strip() == "about:blank" and any(
+                    isinstance(part, textInfos.FieldCommand)
+                    and part.command == "controlStart"
+                    and is_transport_frame(part.field)
+                    for part in info.getTextWithFields()
+                )
+        except (AttributeError, COMError, LookupError):
+            pass
+        return False
+
+    def tab_out_of_menu(self, direction, caret):
+        point = caret.copy()
+        point.expand(textInfos.UNIT_CHARACTER)
+        fields = [
+            part.field for part in point.getTextWithFields()
+            if isinstance(part, textInfos.FieldCommand) and part.command == "controlStart"
+        ]
+        if not any(is_menu_entry(field) for field in fields):
+            return None
+        if not any(field.get(ID) in MENU_LANDMARK_IDS for field in fields):
+            return None
+        focus = api.getFocusObject()
+        try:
+            relative = self.buffer.makeTextInfo(focus).compareEndPoints(caret, "startToStart")
+            if (relative < 0 and direction == "next") or (relative > 0 and direction == "previous"):
+                # Browser focus is on the entry side. Let native Tab leave the menu.
+                import wx
+
+                wx.CallLater(110, self.skip_transport_tab, direction)
+                return False
+            native = self.next_native_tab(direction, caret)
+            if native is None:
+                return False
+            if native.obj == focus:
+                native.moveTo()
+                native.report()
+            else:
+                native.obj.setFocus()
+            return True
+        except (AttributeError, COMError, LookupError):
+            return None
+
+    def skip_transport_tab(self, direction):
+        if not self.is_attached:
+            return
+        focus = api.getFocusObject()
+        if focus.treeInterceptor is not self.buffer or focus.role != Role.DOCUMENT or document_url(focus) != "about:blank":
+            return
+        if any(
+            getattr(parent, "IA2Attributes", {}).get("id") == "hidden_frame"
+            and State.OFFSCREEN in parent.states
+            for parent in islice(parents(focus.parent), 3)
+        ):
+            from keyboardHandler import KeyboardInputGesture
+
+            KeyboardInputGesture.fromName("tab" if direction == "next" else "shift+tab").send()
 
     def login_tab(self, gesture):
         if not self.tab_to_login_button():
