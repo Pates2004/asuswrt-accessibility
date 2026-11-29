@@ -1,5 +1,6 @@
 from urllib.parse import urlsplit
 
+import addonHandler
 import api
 from comtypes import COMError
 import gui
@@ -9,10 +10,13 @@ import winUser
 import wx
 
 
+addonHandler.initTranslation()
+
+
 AURA_PATH = "/light_effect/light_effect.html"
 AURA_SWITCHES = {
-    "ledg_scheme_switch": "Podświetlenie Aura RGB",
-    "ledg_night_mode_switch": "Tryb nocny Aura RGB",
+    "ledg_scheme_switch": _("Aura RGB lighting"),
+    "ledg_night_mode_switch": _("Aura RGB night mode"),
 }
 
 
@@ -41,7 +45,7 @@ def in_aura_frame(obj):
 
 def apply_hue(buffer, control, degrees):
     if api.getFocusObject().treeInterceptor is not buffer:
-        ui.message("Wróć do karty z ustawieniami Aura RGB.")
+        ui.message(_("Return to the tab with the Aura RGB settings."))
         return
     try:
         bounds = control.location
@@ -59,14 +63,14 @@ def apply_hue(buffer, control, degrees):
                 return
     except (COMError, AttributeError, RuntimeError):
         pass
-    ui.message("Paleta Aura RGB jest teraz niedostępna. Sprawdź wybrany efekt i spróbuj ponownie.")
+    ui.message(_("The Aura RGB palette is unavailable. Check the selected effect and try again."))
 
 
 class HueDialog(wx.Dialog):
     def __init__(self, parent):
-        super().__init__(parent, title="Kolor Aura RGB")
+        super().__init__(parent, title=_("Aura RGB color"))
         layout = wx.BoxSizer(wx.VERTICAL)
-        name = "Barwa w stopniach od 0 do 359"
+        name = _("Hue in degrees from 0 to 359")
         layout.Add(wx.StaticText(self, label=name), 0, wx.ALL, 10)
         self.hue = wx.TextCtrl(self)
         self.hue.SetName(name)
@@ -83,7 +87,7 @@ class HueDialog(wx.Dialog):
         except ValueError:
             degrees = -1
         if not 0 <= degrees <= 359:
-            ui.message("Wpisz liczbę od 0 do 359.")
+            ui.message(_("Enter a number from 0 to 359."))
             self.hue.SetFocus()
             return
         self.degrees = degrees

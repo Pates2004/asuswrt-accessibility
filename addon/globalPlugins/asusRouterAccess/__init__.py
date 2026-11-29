@@ -2,6 +2,7 @@ import os
 from pathlib import Path
 import subprocess
 
+import addonHandler
 import config
 import globalPluginHandler
 import gui
@@ -12,13 +13,14 @@ import ui
 import wx
 
 from .address import DEFAULT_ADDRESS, normalize_address
-from .navigation import router_overlay_class, update_focused_document
+from .navigation import MENU_NAME_MODES, SETTINGS, router_overlay_class, update_focused_document
 
 
-ADDON_DIRECTORY = Path(__file__).resolve().parents[2]
+addonHandler.initTranslation()
+
+
 ADDON_TITLE = "ASUSWRT Accessibility"
-SETTINGS = "asusRouterAccess"
-ADDRESS_LABEL = "Adres routera"
+ADDRESS_LABEL = _("Router address")
 
 
 def installed_browsers():
@@ -43,23 +45,35 @@ class RouterSettingsPanel(SettingsPanel):
     def makeSettings(self, settingsSizer):
         helper = guiHelper.BoxSizerHelper(self, sizer=settingsSizer)
         self.address = helper.addLabeledControl(
-            "&Adres routera", wx.TextCtrl,
+            _("&Router address"), wx.TextCtrl,
             value=config.conf[SETTINGS]["address"], size=(self.scaleSize(290), -1),
         )
-        self.browsers = tuple(installed_browsers()) + (("Przeglądarka domyślna systemu", None),)
+        self.browsers = tuple(installed_browsers()) + ((_("System default browser"), None),)
         self.browser = helper.addLabeledControl(
-            "&Przeglądarka", wx.Choice, choices=[label for label, _ in self.browsers],
+            _("&Browser"), wx.Choice, choices=[label for label, _ in self.browsers],
         )
         self.browser.SetSelection(0)
-        helper.addItem(wx.Button(self, label="&Otwórz panel ASUS")).Bind(wx.EVT_BUTTON, self.open_panel)
-        helper.addItem(wx.Button(self, label="&Instrukcja obsługi")).Bind(wx.EVT_BUTTON, self.open_help)
+        self.menu_names = helper.addLabeledControl(
+            _("Menu link &names"),
+            wx.Choice,
+            choices=[_("Add-on names"), _("ASUSWRT names"), _("Both names when different")],
+        )
+        self.menu_names.SetSelection(MENU_NAME_MODES.index(config.conf[SETTINGS]["menuNameMode"]))
+        self.menu_order = helper.addLabeledControl(
+            _("Menu link speech &order"),
+            wx.Choice,
+            choices=[_("Link, then name"), _("Name, then link")],
+        )
+        self.menu_order.SetSelection(0 if config.conf[SETTINGS]["menuRoleFirst"] else 1)
+        helper.addItem(wx.Button(self, label=_("&Open ASUS router interface"))).Bind(wx.EVT_BUTTON, self.open_panel)
+        helper.addItem(wx.Button(self, label=_("&User guide"))).Bind(wx.EVT_BUTTON, self.open_help)
 
     def validated_address(self):
         try:
             return normalize_address(self.address.GetValue())
         except (ValueError, UnicodeError):
             self._validationErrorMessageBox(
-                "Wpisz adres IP lub nazwę routera. Dla HTTPS wpisz pełny adres z https://.",
+                _("Enter the router's IP address or hostname. For HTTPS, enter the full address starting with https://."),
                 ADDRESS_LABEL,
             )
             self.address.SetFocus()
@@ -70,7 +84,10 @@ class RouterSettingsPanel(SettingsPanel):
 
     def onSave(self):
         address = normalize_address(self.address.GetValue())
-        config.conf[SETTINGS]["address"] = address
+        settings = config.conf[SETTINGS]
+        settings["address"] = address
+        settings["menuNameMode"] = MENU_NAME_MODES[self.menu_names.GetSelection()]
+        settings["menuRoleFirst"] = self.menu_order.GetSelection() == 0
         self.address.ChangeValue(address)
 
     def open_panel(self, event):
@@ -84,19 +101,27 @@ class RouterSettingsPanel(SettingsPanel):
             else:
                 subprocess.Popen([str(executable), address])
         except OSError:
-            ui.message("Nie udało się otworzyć panelu ASUS.")
+            ui.message(_("Could not open the ASUS router interface."))
 
     def open_help(self, event):
+        path = addonHandler.getCodeAddon().getDocFilePath()
+        if path is None:
+            ui.message(_("Could not open the user guide."))
+            return
         try:
-            os.startfile(ADDON_DIRECTORY / "doc" / "pl" / "readme.html")
+            os.startfile(path)
         except OSError:
-            ui.message("Nie udało się otworzyć instrukcji obsługi.")
+            ui.message(_("Could not open the user guide."))
 
 
 class GlobalPlugin(globalPluginHandler.GlobalPlugin):
     def __init__(self):
         super().__init__()
-        config.conf.spec[SETTINGS] = {"address": f"string(default='{DEFAULT_ADDRESS}')"}
+        config.conf.spec[SETTINGS] = {
+            "address": f"string(default='{DEFAULT_ADDRESS}')",
+            "menuNameMode": "option('addon', 'router', 'both', default='addon')",
+            "menuRoleFirst": "boolean(default=True)",
+        }
         NVDASettingsDialog.categoryClasses.append(RouterSettingsPanel)
 
     def terminate(self):
@@ -115,7 +140,7 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
             nextHandler()
 
     @script(
-        description="Otwiera ustawienia ASUSWRT Accessibility.",
+        description=_("Opens ASUSWRT Accessibility settings."),
         category=ADDON_TITLE,
     )
     def script_openRouter(self, gesture):

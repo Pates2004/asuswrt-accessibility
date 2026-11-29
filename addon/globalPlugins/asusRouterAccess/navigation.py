@@ -2,10 +2,12 @@ from functools import lru_cache
 from itertools import islice
 from urllib.parse import urlsplit
 
+import addonHandler
 import api
 import browseMode
+import config
 from comtypes import COMError
-from controlTypes import Role, State
+from controlTypes import OutputReason, Role, State
 from logHandler import log
 from NVDAObjects.IAccessible import IAccessible
 import textInfos
@@ -15,123 +17,129 @@ from virtualBuffers.gecko_ia2 import Gecko_ia2
 from .address import is_router_document
 
 
+addonHandler.initTranslation()
+
+
 ID = "IAccessible2::attribute_id"
 CLASS = "IAccessible2::attribute_class"
 TAG = "IAccessible2::attribute_tag"
 CLICK = "IAccessibleAction_click"
+SETTINGS = "asusRouterAccess"
+MENU_NAME_MODES = ("addon", "router", "both")
+MENU_LANDMARK_IDS = ("mainMenu", "tabMenu")
 HEADING_LEVELS = {
     "formfonttitle": 1, "login-title-desc": 1, "pageTitle": 1, "titleMain": 1,
     "menu_Split": 2, "rog-title": 2, "formfontsubtitle": 2, "profile_setting_title": 2,
 }
 HEADING_IDS = {"welcomeTitle": 1}
 LANDMARKS = {
-    "mainMenu": ("navigation", "Menu routera"),
-    "tabMenu": ("navigation", "Zakładki ustawień"),
+    "mainMenu": ("navigation", _("Router menu")),
+    "tabMenu": ("navigation", _("Settings tabs")),
     "FormTitle": ("main", None),
 }
 LINK_NAMES = {
     "Advanced_Wireless_Content_menu": "Wi-Fi",
-    "Advanced_BasicFirewall_Content_menu": "Zapora sieciowa",
-    "QIS_wizard_menu": "Szybka konfiguracja Internetu",
-    "SDN_menu": "Sieci i profile",
+    "Advanced_BasicFirewall_Content_menu": _("Firewall"),
+    "QIS_wizard_menu": _("Quick Internet Setup"),
+    "SDN_menu": _("Networks and profiles"),
 }
 ACTION_NAMES = {
-    "button": "Zaloguj się",
-    "bottom_help_FAQ_icon": "Szukaj w pomocy ASUS",
-    "vpns_clientlist_add": "Dodaj konto użytkownika VPN",
-    "iconInternet": "Szczegóły połączenia internetowego",
-    "iconRouter": "Szczegóły routera",
-    "iconClient": "Lista urządzeń w sieci",
-    "iconAMesh": "Szczegóły AiMesh",
-    "hue_bar": "Wybierz kolor Aura RGB",
-    "default_set": "Przywróć domyślny kolor Aura RGB",
-    "boundary_left": "Poprzednie efekty Aura RGB",
-    "boundary_right": "Następne efekty Aura RGB",
-    "welcome_button": "Utwórz nową sieć",
-    "function_help": "Pomoc tej sekcji",
-    "connect_status": "Stan połączenia internetowego",
-    "reboot_status": "Szczegóły stanu routera",
-    "ark_mals_chart": "Wykres złośliwych witryn",
-    "ad_radio_dualwan_enable": "Podwójna sieć WAN",
+    "button": _("Log in"),
+    "bottom_help_FAQ_icon": _("Search ASUS Help"),
+    "vpns_clientlist_add": _("Add a VPN user account"),
+    "iconInternet": _("Internet connection details"),
+    "iconRouter": _("Router details"),
+    "iconClient": _("List of devices on the network"),
+    "iconAMesh": _("AiMesh details"),
+    "hue_bar": _("Choose Aura RGB color"),
+    "default_set": _("Restore the default Aura RGB color"),
+    "boundary_left": _("Previous Aura RGB effects"),
+    "boundary_right": _("Next Aura RGB effects"),
+    "welcome_button": _("Create a new network"),
+    "function_help": _("Help for this section"),
+    "connect_status": _("Internet connection status"),
+    "reboot_status": _("Router status details"),
+    "ark_mals_chart": _("Malicious websites chart"),
+    "ad_radio_dualwan_enable": _("Dual WAN"),
     "radio_wps_enable": "WPS",
-    "radio_VTS_enable": "Przekierowanie portów",
+    "radio_VTS_enable": _("Port forwarding"),
     "radio_IG_enable": "Instant Guard",
-    "switch_webs_update_enable": "Automatyczna aktualizacja oprogramowania",
+    "switch_webs_update_enable": _("Automatic firmware updates"),
 }
 FIELD_NAMES = {
-    "login_username": "Nazwa użytkownika",
-    "login_passwd": "Hasło",
-    "captcha_text": "Kod z obrazka",
-    "lan_ipaddr": "Adres IP routera w sieci LAN",
-    "wan_proto_menu": "Typ połączenia WAN",
-    "dns_priv_override": "Zastępowanie ustawień prywatności DNS",
-    "dnspriv_enable": "Protokół prywatności DNS",
-    "tmp_dhcp_clientid_type": "Typ identyfikatora klienta DHCP",
-    "FAQ_input": "Szukaj w pomocy ASUS",
-    "game_priority_enable": "Priorytet ruchu gier",
-    "scale_unit": "Skala wykresu",
-    "datepicker": "Data",
-    "duration_option": "Okres raportu",
-    "traffic_unit": "Jednostka ruchu",
-    "client_option": "Urządzenie",
-    "pptpd_clientlist_username": "Nazwa użytkownika VPN",
-    "pptpd_clientlist_password": "Hasło użytkownika VPN",
-    "pptpd_sr_ipaddr": "Adres IP sieci dla trasy VPN",
-    "pptpd_sr_netmask": "Maska podsieci dla trasy VPN",
-    "ark_mals_switch": "Blokowanie złośliwych witryn",
-    "ark_adblock_switch": "Blokowanie reklam",
-    "ark_tracker_switch": "Blokowanie elementów śledzących",
-    "radio_web_restrict_enable": "Filtrowanie stron i aplikacji",
-    "radio_ParentControl_enable": "Kontrola rodzicielska",
-    "radio_block_all": "Wstrzymaj dostęp do Internetu",
+    "login_username": _("Username"),
+    "login_passwd": _("Password"),
+    "captcha_text": _("Code from the image"),
+    "lan_ipaddr": _("Router LAN IP address"),
+    "wan_proto_menu": _("WAN connection type"),
+    "dns_priv_override": _("Override DNS privacy settings"),
+    "dnspriv_enable": _("DNS privacy protocol"),
+    "tmp_dhcp_clientid_type": _("DHCP client identifier type"),
+    "FAQ_input": _("Search ASUS Help"),
+    "game_priority_enable": _("Gaming traffic priority"),
+    "scale_unit": _("Chart scale"),
+    "datepicker": _("Date"),
+    "duration_option": _("Report period"),
+    "traffic_unit": _("Traffic unit"),
+    "client_option": _("Device"),
+    "pptpd_clientlist_username": _("VPN username"),
+    "pptpd_clientlist_password": _("VPN password"),
+    "pptpd_sr_ipaddr": _("Network address for the VPN route"),
+    "pptpd_sr_netmask": _("Subnet mask for the VPN route"),
+    "ark_mals_switch": _("Block malicious websites"),
+    "ark_adblock_switch": _("Block ads"),
+    "ark_tracker_switch": _("Block trackers"),
+    "radio_web_restrict_enable": _("Website and app filtering"),
+    "radio_ParentControl_enable": _("Parental controls"),
+    "radio_block_all": _("Pause Internet access"),
     "adguard_enable": "AdGuard DNS",
-    "apps_analysis_enable": "Analiza aplikacji",
-    "traffic_analysis_enable": "Analiza ruchu sieciowego",
-    "daterange": "Zakres dat",
-    "daterange_input": "Zakres dat",
-    "ark_mals-tab": "Złośliwe witryny",
-    "ark_adblock-tab": "Reklamy",
-    "ark_tracker-tab": "Elementy śledzące",
-    "msglength": "Treść wiadomości do ASUS",
-    "gen_tarball_id": "Wygeneruj archiwum diagnostyczne",
-    "attach_syslog_id": "Dołącz log systemowy",
-    "attach_cfgfile_id": "Dołącz konfigurację routera",
-    "attach_wlanlog_id": "Dołącz log Wi-Fi",
-    "http_username": "Nazwa administratora routera",
-    "http_passwd": "Hasło administratora routera",
-    "http_passwd_confirm": "Powtórz hasło administratora",
-    "wireless_ssid_0": "Nazwa głównej sieci Wi-Fi",
-    "wireless_key_0": "Hasło głównej sieci Wi-Fi",
-    "wireless_ssid_IoT": "Nazwa sieci IoT",
-    "wireless_key_IoT": "Hasło sieci IoT",
-    "wireless_checkbox": "Rozdziel sieci 2,4 GHz i 5 GHz",
-    "sdn_iot_checkbox": "Pomiń tworzenie sieci IoT",
-    "wan_pppoe_username": "Nazwa użytkownika PPPoE",
-    "wan_pppoe_passwd": "Hasło PPPoE",
-    "static_ipaddr": "Adres IP połączenia internetowego",
-    "static_subnet": "Maska podsieci połączenia internetowego",
-    "static_gateway": "Brama domyślna połączenia internetowego",
-    "static_dns1": "Pierwszy serwer DNS połączenia internetowego",
-    "static_dns2": "Drugi serwer DNS połączenia internetowego",
-    "setting_profile": "Plik zapisanej konfiguracji routera",
-    "setting_profile_dsl": "Plik zapisanej konfiguracji routera",
-    "iptv_checkbox": "Konfiguracja IPTV",
-    "wan_dhcp_option_checkbox": "Opcje DHCP połączenia internetowego",
-    "settingSelection": "Rodzaj ustawień QoS",
-    "traffic_option": "Rodzaj danych o ruchu sieciowym",
-    "obw": "Przepustowość wysyłania",
+    "apps_analysis_enable": _("App analysis"),
+    "traffic_analysis_enable": _("Network traffic analysis"),
+    "daterange": _("Date range"),
+    "daterange_input": _("Date range"),
+    "ark_mals-tab": _("Malicious websites"),
+    "ark_adblock-tab": _("Ads"),
+    "ark_tracker-tab": _("Trackers"),
+    "msglength": _("Message to ASUS"),
+    "gen_tarball_id": _("Generate a diagnostic archive"),
+    "attach_syslog_id": _("Attach the system log"),
+    "attach_cfgfile_id": _("Attach the router configuration"),
+    "attach_wlanlog_id": _("Attach the Wi-Fi log"),
+    "http_username": _("Router administrator username"),
+    "http_passwd": _("Router administrator password"),
+    "http_passwd_confirm": _("Confirm the administrator password"),
+    "wireless_ssid_0": _("Main Wi-Fi network name"),
+    "wireless_key_0": _("Main Wi-Fi password"),
+    "wireless_ssid_IoT": _("IoT network name"),
+    "wireless_key_IoT": _("IoT network password"),
+    "wireless_checkbox": _("Separate the 2.4 GHz and 5 GHz networks"),
+    "sdn_iot_checkbox": _("Skip creating an IoT network"),
+    "wan_pppoe_username": _("PPPoE username"),
+    "wan_pppoe_passwd": _("PPPoE password"),
+    "static_ipaddr": _("Internet connection IP address"),
+    "static_subnet": _("Internet connection subnet mask"),
+    "static_gateway": _("Internet connection default gateway"),
+    "static_dns1": _("Primary DNS server for the Internet connection"),
+    "static_dns2": _("Secondary DNS server for the Internet connection"),
+    "setting_profile": _("Saved router configuration file"),
+    "setting_profile_dsl": _("Saved router configuration file"),
+    "iptv_checkbox": _("IPTV setup"),
+    "wan_dhcp_option_checkbox": _("DHCP options for the Internet connection"),
+    "settingSelection": _("QoS settings type"),
+    "traffic_option": _("Network traffic data type"),
+    "obw": _("Upload bandwidth"),
     "radio_qos_enable": "QoS",
-    "radio_ddns_enable": "Klient DDNS",
-    "switch_security_update_enable": "Automatyczna aktualizacja zabezpieczeń",
-    "pptpd_ms_network": "Sąsiedztwo sieciowe PPTP",
-    "service_region": "Region usługi Alexa",
-    "sw_mode1_radio": "Tryb routera bezprzewodowego",
-    "sw_mode2_radio": "Tryb powtarzacza",
-    "sw_mode3_radio": "Tryb punktu dostępowego (AP)",
-    "sw_mode4_radio": "Tryb Media Bridge",
-    "sw_mode5_radio": "Tryb węzła AiMesh",
-    "cmdMethod": "Rodzaj polecenia diagnostycznego",
-    "jstree": "Drzewo urządzeń AiMesh",
+    "radio_ddns_enable": _("DDNS client"),
+    "switch_security_update_enable": _("Automatic security updates"),
+    "pptpd_ms_network": _("PPTP Network Place support"),
+    "service_region": _("Alexa service region"),
+    "sw_mode1_radio": _("Wireless router mode"),
+    "sw_mode2_radio": _("Repeater mode"),
+    "sw_mode3_radio": _("Access point (AP) mode"),
+    "sw_mode4_radio": _("Media Bridge mode"),
+    "sw_mode5_radio": _("AiMesh node mode"),
+    "cmdMethod": _("Diagnostic command type"),
+    "jstree": _("AiMesh device tree"),
 }
 FIELD_ROLES = frozenset((Role.EDITABLETEXT, Role.COMBOBOX, Role.CHECKBOX, Role.RADIOBUTTON))
 CELL_ROLES = frozenset((Role.TABLECELL, Role.TABLECOLUMNHEADER, Role.TABLEROWHEADER))
@@ -141,58 +149,58 @@ GENERIC_ACTION_ROLES = frozenset((
 CONTAINER_TAGS = frozenset(("html", "body", "main", "nav", "form", "table", "tbody", "tr"))
 FIELD_TITLE_CLASSES = frozenset(("inputTitle", "inputTitleContainer", "inputLabel"))
 LIVE_STATE_CLASSES = frozenset(("switch", "icon_switch", "scheme_bg", "secureInput"))
-DIALOG_NAMES = {"http_desc_component": "Dostęp przez HTTP", "popup_https_desc": "Dostęp przez HTTPS"}
+DIALOG_NAMES = {"http_desc_component": _("HTTP access"), "popup_https_desc": _("HTTPS access")}
 QIS_PATH = "/QIS_wizard.htm"
-LOGIN_BACKGROUND_FRAMES = frozenset(("hidden_frame", "dmRedirection"))
+LOGIN_PATH = "/Main_Login.asp"
 QIS_SUBMIT_CLASSES = frozenset(("desktop_applyBtn", "mobile_applyBtn", "mobileApply"))
 CLASS_NAMES = {
-    "add_btn": "Dodaj wiersz", "edit_btn": "Edytuj wiersz", "remove_btn": "Usuń wiersz",
-    "icon-delete": "Usuń wpis", "faq_info_icon": "Pomoc tej sekcji", "help_icon": "Pomoc tej sekcji",
-    "icon-export-file": "Eksportuj dane", "dt-input": "Szukaj w tabeli", "icon_help": "Pomoc tej sekcji",
-    "icon_th_help": "Pomoc tej sekcji",
-    "vpnc_help_icon": "Pomoc dotycząca VPN",
+    "add_btn": _("Add row"), "edit_btn": _("Edit row"), "remove_btn": _("Remove row"),
+    "icon-delete": _("Remove entry"), "faq_info_icon": _("Help for this section"), "help_icon": _("Help for this section"),
+    "icon-export-file": _("Export data"), "dt-input": _("Search the table"), "icon_help": _("Help for this section"),
+    "icon_th_help": _("Help for this section"),
+    "vpnc_help_icon": _("VPN help"),
 }
 PAGE_CLASS_NAMES = {
     "/AiMesh.asp": {
-        "location_dropdown_icon": "Lokalizacja urządzenia AiMesh",
-        "bind": "Przypisz urządzenie do węzła AiMesh",
-        "reconn": "Połącz urządzenie ponownie",
+        "location_dropdown_icon": _("AiMesh device location"),
+        "bind": _("Bind the device to an AiMesh node"),
+        "reconn": _("Reconnect device"),
     },
-    "/Advanced_PortTrigger_Content.asp": {"addRule": "Dodaj regułę wyzwalania portów"},
-    "/Advanced_VPNClient_Content.asp": {"svr_list_add_icon": "Dodaj profil klienta VPN"},
-    "/TrafficAnalyzer_Statistic.asp": {"clean_log": "Wyczyść statystyki ruchu"},
-    QIS_PATH: {"icon_eye_close": "Pokaż hasło", "icon_eye_open": "Ukryj hasło"},
+    "/Advanced_PortTrigger_Content.asp": {"addRule": _("Add port triggering rule")},
+    "/Advanced_VPNClient_Content.asp": {"svr_list_add_icon": _("Add VPN client profile")},
+    "/TrafficAnalyzer_Statistic.asp": {"clean_log": _("Clear traffic statistics")},
+    QIS_PATH: {"icon_eye_close": _("Show password"), "icon_eye_open": _("Hide password")},
 }
 AIMESH_SWITCH_NAMES = {
-    "newob_auto": "Automatyczna konfiguracja Ethernet węzłów AiMesh",
-    "eap": "Tryb sieci Ethernet zaplecza",
-    "led": "Diody LED systemu",
-    "led_night_mode": "Tryb nocny diod LED systemu",
-    "manage_switch_led": "Diody LED wybranego urządzenia AiMesh",
-    "manage_switch_led_night_mode": "Tryb nocny diod LED wybranego urządzenia AiMesh",
+    "newob_auto": _("AiMesh node Ethernet auto setup"),
+    "eap": _("Ethernet backhaul mode"),
+    "led": _("System LEDs"),
+    "led_night_mode": _("System LED night mode"),
+    "manage_switch_led": _("LEDs on the selected AiMesh device"),
+    "manage_switch_led_night_mode": _("LED night mode on the selected AiMesh device"),
 }
 LOG_FIELDS = {
-    "/Main_LogStatus_Content.asp": "Dziennik systemowy",
-    "/Main_WStatus_Content.asp": "Dziennik Wi-Fi",
-    "/Main_DHCPStatus_Content.asp": "Dzierżawy DHCP",
-    "/Main_IPV6Status_Content.asp": "Stan IPv6",
-    "/Main_RouteStatus_Content.asp": "Tablica routingu",
-    "/Main_IPTStatus_Content.asp": "Przekierowania portów",
-    "/Main_ConnStatus_Content.asp": "Połączenia sieciowe",
-    "/Main_Security_Change_Notification.asp": "Powiadomienia o zmianach bezpieczeństwa",
-    "/Main_Netstat_Content.asp": "Wynik polecenia netstat",
+    "/Main_LogStatus_Content.asp": _("System log"),
+    "/Main_WStatus_Content.asp": _("Wi-Fi log"),
+    "/Main_DHCPStatus_Content.asp": _("DHCP leases"),
+    "/Main_IPV6Status_Content.asp": _("IPv6 status"),
+    "/Main_RouteStatus_Content.asp": _("Routing table"),
+    "/Main_IPTStatus_Content.asp": _("Port forwarding rules"),
+    "/Main_ConnStatus_Content.asp": _("Network connections"),
+    "/Main_Security_Change_Notification.asp": _("Security change notifications"),
+    "/Main_Netstat_Content.asp": _("netstat output"),
 }
 
-for band_id, band_name in (("2g1", "2,4 GHz"), ("5g1", "5 GHz")):
+for band_id, band_name in (("2g1", _("2.4 GHz")), ("5g1", "5 GHz")):
     FIELD_NAMES.update({
-        f"{band_id}_channel_bandwidth": f"{band_name} — szerokość kanału",
-        f"{band_id}_control_channel": f"{band_name} — kanał sterujący",
-        f"{band_id}_extension_channel": f"{band_name} — kanał rozszerzający",
+        f"{band_id}_channel_bandwidth": _("{band_name} — channel bandwidth").format(band_name=band_name),
+        f"{band_id}_control_channel": _("{band_name} — control channel").format(band_name=band_name),
+        f"{band_id}_extension_channel": _("{band_name} — extension channel").format(band_name=band_name),
     })
 FIELD_NAMES.update({
-    "2g1_acs_ch13": "2,4 GHz — uwzględnij kanał 13",
-    "5g1_acs_dfs": "5 GHz — uwzględnij kanały DFS",
-    "5g1_bw160_enable": "5 GHz — włącz szerokość 160 MHz",
+    "2g1_acs_ch13": _("2.4 GHz — include channel 13"),
+    "5g1_acs_dfs": _("5 GHz — include DFS channels"),
+    "5g1_bw160_enable": _("5 GHz — enable 160 MHz channel width"),
 })
 
 
@@ -221,9 +229,9 @@ def known_field_label(path, element_id, style, role):
     if role == Role.EDITABLETEXT and "textarea_ssh_table" in style:
         return LOG_FIELDS.get(path)
     if not element_id and role == Role.COMBOBOX and path == "/Main_TrafficMonitor_realtime.asp":
-        return "Okres monitorowania ruchu"
+        return _("Traffic monitoring period")
     if not element_id and not style and role == Role.CHECKBOX and path == "/Advanced_Feedback.asp":
-        return "Zgoda na warunki prywatności ASUS"
+        return _("Agree to the ASUS privacy terms")
     return None
 
 
@@ -248,14 +256,14 @@ def field_label(obj, path):
                 if getattr(parent, "IA2Attributes", {}).get("id") == "routing_table":
                     answer = option.casefold().rstrip(".")
                     if answer in ("tak", "yes") or sibling and sibling.role == Role.RADIOBUTTON:
-                        return "Włącz reguły routingu Dual WAN — Tak"
+                        return _("Enable Dual WAN routing rules — Yes")
                     if answer in ("nie", "no"):
-                        return "Włącz reguły routingu Dual WAN — Nie"
+                        return _("Enable Dual WAN routing rules — No")
                     earlier = obj.previous
                     if earlier and earlier.role in (Role.STATICTEXT, Role.TEXTFRAME):
                         earlier = earlier.previous
                     if earlier and earlier.role == Role.RADIOBUTTON:
-                        return "Włącz reguły routingu Dual WAN — Nie"
+                        return _("Enable Dual WAN routing rules — No")
                     break
     for node in islice(parents(obj), 7):
         previous = node.previous
@@ -296,10 +304,6 @@ def table_label(cell):
     return ""
 
 
-def in_login(document):
-    return (document_url(document) or "").partition("?")[0].endswith("/Main_Login.asp")
-
-
 class LoginButton(IAccessible):
     def _get_name(self):
         return ACTION_NAMES["button"]
@@ -332,7 +336,7 @@ def router_overlay_class(obj, configured_address):
                 if not is_router_document(url, configured_address):
                     return None
                 path = urlsplit(url).path
-                if login and path == "/Main_Login.asp":
+                if login and path == LOGIN_PATH:
                     return LoginButton
                 if qis_field and path == QIS_PATH:
                     return QisFormField
@@ -344,7 +348,7 @@ def router_overlay_class(obj, configured_address):
 
 def synthetic_action(attrs, login):
     element_id = attrs.get(ID, "")
-    if element_id.endswith(("_menu", "_tab")):
+    if attrs["role"] in GENERIC_ACTION_ROLES and element_id.endswith(("_menu", "_tab")):
         return "link"
     if element_id in ACTION_NAMES and (element_id != "button" or login):
         return "button"
@@ -362,58 +366,71 @@ def synthetic_action(attrs, login):
     return "button"
 
 
+def is_menu_entry(field):
+    return field.get("role") == Role.LINK and field.get(ID, "").endswith(("_menu", "_tab"))
+
+
+def menu_spoken_name(addon_name, router_name, mode):
+    if not addon_name or mode == "router":
+        return router_name
+    if mode == "both" and addon_name.casefold() != router_name.casefold():
+        return f"{addon_name}, {router_name}"
+    return addon_name
+
+
 class RouterTextInfo:
-    def __init__(self, obj, position):
-        super().__init__(obj, position)
-        if position == textInfos.POSITION_FIRST and obj.router_is_login:
-            for _ in LOGIN_BACKGROUND_FRAMES:
-                line = self.copy()
-                line.expand(textInfos.UNIT_LINE)
-                if line.text.strip() != "about:blank" or not any(
-                    isinstance(part, textInfos.FieldCommand)
-                    and part.command == "controlStart"
-                    and self.is_login_background_frame(part.field)
-                    for part in line.getTextWithFields()
-                ):
-                    break
-                if not self.move(textInfos.UNIT_LINE, 1):
-                    break
-
-    @staticmethod
-    def is_login_background_frame(field):
-        return (
-            field.get(ID) in LOGIN_BACKGROUND_FRAMES
-            and field.get(TAG) == "iframe"
-            and State.OFFSCREEN in field["states"]
-        )
-
     def getTextWithFields(self, formatConfig=None):
         parts = super().getTextWithFields(formatConfig)
-        if not self.obj.router_is_login:
+        # NVDA passes a copied dictionary to speech, and an AggregatedSection to braille.
+        # Keep the underlying text and its offsets for selection and braille routing.
+        if not isinstance(formatConfig, dict) or formatConfig.get("extraDetail"):
             return parts
 
-        result = []
-        background = []
-        for part in parts:
+        menu_field = None
+        text_indexes = []
+        depth = 0
+        for index, part in enumerate(parts):
             if isinstance(part, textInfos.FieldCommand):
                 if part.command == "controlStart":
-                    field = part.field
-                    in_background_frame = bool(background and background[-1]) or self.is_login_background_frame(field)
-                    background.append(in_background_frame)
-                    if in_background_frame and field.get("name") == "about:blank":
-                        field.pop("name")
-                elif part.command == "controlEnd" and background:
-                    background.pop()
-            elif background and background[-1] and part.strip() == "about:blank":
-                continue
-            result.append(part)
-        return result
+                    if menu_field is None:
+                        if not is_menu_entry(part.field):
+                            continue
+                        menu_field = part.field
+                        text_indexes = []
+                    depth += 1
+                elif part.command == "controlEnd" and menu_field is not None:
+                    depth -= 1
+                    if not depth:
+                        raw_name = " ".join("".join(parts[i] for i in text_indexes).split())
+                        if raw_name:
+                            menu_field.pop("name", None)
+                            addon_name = LINK_NAMES.get(menu_field.get(ID))
+                            whole_link = all(menu_field.get(bound) in (True, "1") for bound in ("_startOfNode", "_endOfNode"))
+                            if addon_name and whole_link:
+                                name = menu_spoken_name(addon_name, raw_name, config.conf[SETTINGS]["menuNameMode"])
+                                if name != raw_name:
+                                    parts[text_indexes[0]] = name
+                                    for rest in text_indexes[1:]:
+                                        parts[rest] = ""
+                        menu_field = None
+            elif menu_field is not None:
+                text_indexes.append(index)
+        return parts
+
+    def getControlFieldSpeech(self, attrs, ancestorAttrs, fieldType, formatConfig=None, extraDetail=False, reason=None):
+        if (
+            not extraDetail
+            and is_menu_entry(attrs)
+            and reason in (OutputReason.CARET, OutputReason.FOCUS, OutputReason.QUICKNAV, OutputReason.SAYALL)
+        ):
+            reason = OutputReason.CARET if config.conf[SETTINGS]["menuRoleFirst"] else OutputReason.QUICKNAV
+        return super().getControlFieldSpeech(attrs, ancestorAttrs, fieldType, formatConfig, extraDetail, reason)
 
     def _action_context(self, attrs, style):
         controller = self.obj.asus_router_navigation
         page_classes = PAGE_CLASS_NAMES.get(controller.path, {})
         if controller.path == "/AiMesh.asp" and attrs.get(ID) == "manage":
-            return "Zarządzanie urządzeniem AiMesh"
+            return _("Manage AiMesh device")
         for key in style:
             name = page_classes.get(key) or CLASS_NAMES.get(key)
             if name:
@@ -519,15 +536,15 @@ class RouterNavigation:
         self.standard_nodes = buffer._iterNodesByType
         self.standard_activate = buffer._activatePosition
         self.label_cache = {}
-        buffer.router_is_login = in_login(buffer.rootNVDAObject)
+        buffer.router_is_login = self.path == LOGIN_PATH
         buffer.TextInfo = router_text_info_class(buffer.TextInfo)
         buffer._iterNodesByType = self.iter_nodes
         buffer._activatePosition = self.activate_position
-        if buffer.router_is_login:
+        if self.path != QIS_PATH:
             self.standard_tab = buffer._tabOverride
-            buffer._tabOverride = self.login_tab_override
+            buffer._tabOverride = self.tab_override
             self.standard_alternative_script = buffer.getAlternativeScript
-            buffer.getAlternativeScript = self.alternative_login_script
+            buffer.getAlternativeScript = self.alternative_tab_script
 
     def object_for_field(self, attrs):
         try:
@@ -560,7 +577,10 @@ class RouterNavigation:
         return self.label_cache[key]
 
     def _router_items(self, node_type, direction, pos):
-        if node_type in ("link", "unvisitedLink", "button", "formField"):
+        if node_type in ("link", "unvisitedLink"):
+            # A matching container would consume the offset shared with its first link.
+            attrs = [{CLICK: [VBufStorage_findMatch_notEmpty]}, {ID: list(LINK_NAMES)}]
+        elif node_type in ("button", "formField"):
             attrs = [{ID: [VBufStorage_findMatch_notEmpty]}, {CLICK: [VBufStorage_findMatch_notEmpty]}]
         elif node_type == "landmark":
             attrs = {ID: list(LANDMARKS)}
@@ -587,15 +607,72 @@ class RouterNavigation:
             return standard
         return browseMode.mergeQuickNavItemIterators((standard, self._router_items(nodeType, direction, pos)), direction)
 
-    def login_tab_override(self, direction):
-        if direction == "next" and self.tab_to_login_button():
-            return True
+    def tab_override(self, direction):
+        if self.buffer.router_is_login:
+            if direction == "next" and self.tab_to_login_button():
+                return True
+        elif not self.buffer.passThrough:
+            caret = self.buffer.makeTextInfo(textInfos.POSITION_CARET)
+            if self.tab_to_menu(direction, caret):
+                return True
         return self.standard_tab(direction)
 
-    def alternative_login_script(self, gesture, original):
-        if self.buffer.passThrough and original == self.buffer.script_tab:
-            return self.login_tab
+    def alternative_tab_script(self, gesture, original):
+        if self.buffer.passThrough:
+            if original == self.buffer.script_tab:
+                return self.login_tab if self.buffer.router_is_login else self.menu_next_tab
+            if original == self.buffer.script_shiftTab and not self.buffer.router_is_login:
+                return self.menu_previous_tab
         return self.standard_alternative_script(gesture, original)
+
+    def menu_next_tab(self, gesture):
+        self.menu_tab_from_focus(gesture, "next")
+
+    menu_next_tab.ignoreTreeInterceptorPassThrough = True
+
+    def menu_previous_tab(self, gesture):
+        self.menu_tab_from_focus(gesture, "previous")
+
+    menu_previous_tab.ignoreTreeInterceptorPassThrough = True
+
+    def menu_tab_from_focus(self, gesture, direction):
+        focus = api.getFocusObject()
+        if focus.treeInterceptor is self.buffer and focus.role not in FIELD_ROLES:
+            try:
+                caret = self.buffer.makeTextInfo(focus)
+                caret.collapse()
+                if self.tab_to_menu(direction, caret):
+                    return
+            except (COMError, AttributeError, LookupError):
+                pass
+        gesture.send()
+
+    def tab_to_menu(self, direction, caret):
+        current = caret.copy()
+        current.expand(textInfos.UNIT_CHARACTER)
+        native = next(self.standard_nodes("focusable", direction, caret), None)
+        for item in self._router_items("link", direction, caret):
+            if native is not None and not (item < native if direction == "next" else native < item):
+                break
+            if item.textInfo.isOverlapping(current):
+                continue
+            try:
+                field = item.textInfo._getControlFieldAttribs(*item.vbufFieldIdentifier)
+                if not is_menu_entry(field) or State.UNAVAILABLE in field["states"]:
+                    continue
+                inside_menu = any(
+                    isinstance(part, textInfos.FieldCommand)
+                    and part.command == "controlStart"
+                    and part.field.get(ID) in MENU_LANDMARK_IDS
+                    for part in item.textInfo.getTextWithFields()
+                )
+            except (COMError, LookupError):
+                continue
+            if inside_menu:
+                item.moveTo()
+                item.report()
+                return True
+        return False
 
     def login_tab(self, gesture):
         if not self.tab_to_login_button():

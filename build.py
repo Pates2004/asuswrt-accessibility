@@ -1,6 +1,8 @@
 from pathlib import Path
 from zipfile import ZIP_DEFLATED, ZipFile
 
+import polib
+
 
 root = Path(__file__).resolve().parent
 source = root / "addon"
@@ -12,5 +14,10 @@ destination.parent.mkdir(exist_ok=True)
 paths = sorted(path for path in source.rglob("*") if path.is_file() and "__pycache__" not in path.parts)
 with ZipFile(destination, "w", compression=ZIP_DEFLATED) as package:
     for path in paths:
-        package.write(path, path.relative_to(source).as_posix())
+        member = path.relative_to(source)
+        if member.suffix == ".po":
+            catalog = polib.pofile(str(path), check_for_duplicates=True)
+            package.writestr(member.with_suffix(".mo").as_posix(), catalog.to_binary())
+        else:
+            package.write(path, member.as_posix())
 print(destination)

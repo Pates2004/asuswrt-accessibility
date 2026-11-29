@@ -1,0 +1,47 @@
+# ASUSWRT Accessibility
+
+[Polski](README.md)
+
+An NVDA add-on for navigating the [ASUSWRT](https://www.asus.com/content/asuswrt/) router interface with a keyboard and screen reader. Developed for the ASUS ROG Strix GS-BE7200. Supports Firefox, Chrome, and Edge. Browser tests with NVDA cover Firefox and Chrome.
+
+## Installation
+
+1. Download the `.nvda-addon` package from [GitHub Releases](https://github.com/Pates2004/asuswrt-accessibility/releases/latest).
+2. Open it, confirm the installation, and restart NVDA. The add-on requires NVDA 2025.1 or later. The same package contains English and Polish. The menus and guide follow NVDA's language.
+3. Open the router interface over HTTP or HTTPS. Refresh the tab if it is already open. The add-on automatically recognizes `192.168.50.1`, `asusrouter.com`, and `www.asusrouter.com`.
+
+## Settings and keyboard shortcut
+
+- Open the NVDA menu and go to **Preferences → Settings → ASUSWRT Accessibility**.
+- For a different router address, enter it under **Router address** and select **OK** or **Apply**. Include the scheme and any nonstandard port for HTTPS, for example `https://192.168.50.1:8443/`.
+- **Open ASUS router interface** uses the address in the field and the selected browser. You can also use the system default browser.
+- **Menu link names** offers add-on names, ASUSWRT names, or both when different. NVDA reads the router's caption when the add-on has no name for an item.
+- **Menu link speech order** offers **Link, then name** or **Name, then link**. The defaults announce the role first and use one name.
+- To assign a shortcut, open **Preferences → Input Gestures → ASUSWRT Accessibility**, select **Opens ASUSWRT Accessibility settings**, and choose **Add**. The command starts without a shortcut.
+
+## Navigating the router
+
+| Key in browse mode | Action |
+| --- | --- |
+| `H` | Next heading |
+| `K` | Next link, including menu items and tabs |
+| `B` | Next button or switch |
+| `E` | Next edit field |
+| `D` | Next landmark |
+| `NVDA+F7` | Elements List |
+
+`Tab` and `Shift+Tab` include ASUSWRT menu items and tabs. NVDA moves to those items in browse mode when they cannot receive browser focus. On the login screen, `Tab` moves from the last field to **Log in**, and `Enter` submits the form. NVDA reports the technical frames at the top of the login page according to its usual settings.
+
+The first-time setup wizard includes labels for administrator and Wi-Fi fields and can announce form validation messages. Aura RGB controls are on the router dashboard. The system LEDs use a separate switch in **AiMesh → System Settings**.
+
+## How it works
+
+The add-on uses IAccessible2 and enriches NVDA's browse mode buffer with roles, names, and states for supported ASUSWRT controls. Activation runs the original ASUS action, and the router validates and saves the settings. CAPTCHA images, chart data, and some conditional views depend on the firmware and browser.
+
+See the [user guide](addon/doc/en/readme.html) for details. It is also available in the add-on's settings category.
+
+## Building and reporting issues
+
+Download the source, run `python -m pip install -r requirements-build.txt`, and then run `python build.py`. The build compiles the translation catalog and saves the package in `Installfiles`.
+
+When [reporting an issue](https://github.com/Pates2004/asuswrt-accessibility/issues/new), include the router model, firmware version, browser, NVDA version, screen, and steps to reproduce. For forms, include field labels and the error message. Keep credentials private.

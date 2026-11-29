@@ -1,0 +1,487 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: ASUSWRT Accessibility\n"
+"Language: pl\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+msgid "&Browser"
+msgstr "&Przeglądarka"
+
+msgid "&Open ASUS router interface"
+msgstr "&Otwórz panel ASUS"
+
+msgid "&Router address"
+msgstr "&Adres routera"
+
+msgid "&User guide"
+msgstr "&Instrukcja obsługi"
+
+msgid "2.4 GHz"
+msgstr "2,4 GHz"
+
+msgid "2.4 GHz — include channel 13"
+msgstr "2,4 GHz — uwzględnij kanał 13"
+
+msgid "5 GHz — enable 160 MHz channel width"
+msgstr "5 GHz — włącz szerokość 160 MHz"
+
+msgid "5 GHz — include DFS channels"
+msgstr "5 GHz — uwzględnij kanały DFS"
+
+msgid "Access point (AP) mode"
+msgstr "Tryb punktu dostępowego (AP)"
+
+msgid "Add a VPN user account"
+msgstr "Dodaj konto użytkownika VPN"
+
+msgid "Add port triggering rule"
+msgstr "Dodaj regułę wyzwalania portów"
+
+msgid "Add row"
+msgstr "Dodaj wiersz"
+
+msgid "Add VPN client profile"
+msgstr "Dodaj profil klienta VPN"
+
+msgid "Ads"
+msgstr "Reklamy"
+
+msgid "Agree to the ASUS privacy terms"
+msgstr "Zgoda na warunki prywatności ASUS"
+
+msgid "AiMesh details"
+msgstr "Szczegóły AiMesh"
+
+msgid "AiMesh device location"
+msgstr "Lokalizacja urządzenia AiMesh"
+
+msgid "AiMesh device tree"
+msgstr "Drzewo urządzeń AiMesh"
+
+msgid "AiMesh node Ethernet auto setup"
+msgstr "Automatyczna konfiguracja Ethernet węzłów AiMesh"
+
+msgid "AiMesh node mode"
+msgstr "Tryb węzła AiMesh"
+
+msgid "Alexa service region"
+msgstr "Region usługi Alexa"
+
+msgid "App analysis"
+msgstr "Analiza aplikacji"
+
+msgid "Attach the router configuration"
+msgstr "Dołącz konfigurację routera"
+
+msgid "Attach the system log"
+msgstr "Dołącz log systemowy"
+
+msgid "Attach the Wi-Fi log"
+msgstr "Dołącz log Wi-Fi"
+
+msgid "Aura RGB color"
+msgstr "Kolor Aura RGB"
+
+msgid "Aura RGB lighting"
+msgstr "Podświetlenie Aura RGB"
+
+msgid "Aura RGB night mode"
+msgstr "Tryb nocny Aura RGB"
+
+msgid "Automatic firmware updates"
+msgstr "Automatyczna aktualizacja oprogramowania"
+
+msgid "Automatic security updates"
+msgstr "Automatyczna aktualizacja zabezpieczeń"
+
+msgid "Bind the device to an AiMesh node"
+msgstr "Przypisz urządzenie do węzła AiMesh"
+
+msgid "Block ads"
+msgstr "Blokowanie reklam"
+
+msgid "Block malicious websites"
+msgstr "Blokowanie złośliwych witryn"
+
+msgid "Block trackers"
+msgstr "Blokowanie elementów śledzących"
+
+msgid "Chart scale"
+msgstr "Skala wykresu"
+
+msgid "Choose Aura RGB color"
+msgstr "Wybierz kolor Aura RGB"
+
+msgid "Clear traffic statistics"
+msgstr "Wyczyść statystyki ruchu"
+
+msgid "Code from the image"
+msgstr "Kod z obrazka"
+
+msgid "Confirm the administrator password"
+msgstr "Powtórz hasło administratora"
+
+msgid "Could not open the ASUS router interface."
+msgstr "Nie udało się otworzyć panelu ASUS."
+
+msgid "Could not open the user guide."
+msgstr "Nie udało się otworzyć instrukcji obsługi."
+
+msgid "Create a new network"
+msgstr "Utwórz nową sieć"
+
+msgid "Date"
+msgstr "Data"
+
+msgid "Date range"
+msgstr "Zakres dat"
+
+msgid "DDNS client"
+msgstr "Klient DDNS"
+
+msgid "Device"
+msgstr "Urządzenie"
+
+msgid "DHCP client identifier type"
+msgstr "Typ identyfikatora klienta DHCP"
+
+msgid "DHCP leases"
+msgstr "Dzierżawy DHCP"
+
+msgid "DHCP options for the Internet connection"
+msgstr "Opcje DHCP połączenia internetowego"
+
+msgid "Diagnostic command type"
+msgstr "Rodzaj polecenia diagnostycznego"
+
+msgid "DNS privacy protocol"
+msgstr "Protokół prywatności DNS"
+
+msgid "Dual WAN"
+msgstr "Podwójna sieć WAN"
+
+msgid "Edit row"
+msgstr "Edytuj wiersz"
+
+msgid "Enable Dual WAN routing rules — No"
+msgstr "Włącz reguły routingu Dual WAN — Nie"
+
+msgid "Enable Dual WAN routing rules — Yes"
+msgstr "Włącz reguły routingu Dual WAN — Tak"
+
+msgid "Enter a number from 0 to 359."
+msgstr "Wpisz liczbę od 0 do 359."
+
+msgid "Enter the router's IP address or hostname. For HTTPS, enter the full address starting with https://."
+msgstr "Wpisz adres IP lub nazwę routera. Dla HTTPS wpisz pełny adres z https://."
+
+msgid "Ethernet backhaul mode"
+msgstr "Tryb sieci Ethernet zaplecza"
+
+msgid "Export data"
+msgstr "Eksportuj dane"
+
+msgid "Firewall"
+msgstr "Zapora sieciowa"
+
+msgid "Gaming traffic priority"
+msgstr "Priorytet ruchu gier"
+
+msgid "Generate a diagnostic archive"
+msgstr "Wygeneruj archiwum diagnostyczne"
+
+msgid "Help for this section"
+msgstr "Pomoc tej sekcji"
+
+msgid "Hide password"
+msgstr "Ukryj hasło"
+
+msgid "HTTP access"
+msgstr "Dostęp przez HTTP"
+
+msgid "HTTPS access"
+msgstr "Dostęp przez HTTPS"
+
+msgid "Hue in degrees from 0 to 359"
+msgstr "Barwa w stopniach od 0 do 359"
+
+msgid "Internet connection default gateway"
+msgstr "Brama domyślna połączenia internetowego"
+
+msgid "Internet connection details"
+msgstr "Szczegóły połączenia internetowego"
+
+msgid "Internet connection IP address"
+msgstr "Adres IP połączenia internetowego"
+
+msgid "Internet connection status"
+msgstr "Stan połączenia internetowego"
+
+msgid "Internet connection subnet mask"
+msgstr "Maska podsieci połączenia internetowego"
+
+msgid "IoT network name"
+msgstr "Nazwa sieci IoT"
+
+msgid "IoT network password"
+msgstr "Hasło sieci IoT"
+
+msgid "IPTV setup"
+msgstr "Konfiguracja IPTV"
+
+msgid "IPv6 status"
+msgstr "Stan IPv6"
+
+msgid "LED night mode on the selected AiMesh device"
+msgstr "Tryb nocny diod LED wybranego urządzenia AiMesh"
+
+msgid "LEDs on the selected AiMesh device"
+msgstr "Diody LED wybranego urządzenia AiMesh"
+
+msgid "List of devices on the network"
+msgstr "Lista urządzeń w sieci"
+
+msgid "Log in"
+msgstr "Zaloguj się"
+
+msgid "Main Wi-Fi network name"
+msgstr "Nazwa głównej sieci Wi-Fi"
+
+msgid "Main Wi-Fi password"
+msgstr "Hasło głównej sieci Wi-Fi"
+
+msgid "Malicious websites"
+msgstr "Złośliwe witryny"
+
+msgid "Malicious websites chart"
+msgstr "Wykres złośliwych witryn"
+
+msgid "Manage AiMesh device"
+msgstr "Zarządzanie urządzeniem AiMesh"
+
+msgid "Media Bridge mode"
+msgstr "Tryb Media Bridge"
+
+msgid "Message to ASUS"
+msgstr "Treść wiadomości do ASUS"
+
+msgid "netstat output"
+msgstr "Wynik polecenia netstat"
+
+msgid "Network address for the VPN route"
+msgstr "Adres IP sieci dla trasy VPN"
+
+msgid "Network connections"
+msgstr "Połączenia sieciowe"
+
+msgid "Network traffic analysis"
+msgstr "Analiza ruchu sieciowego"
+
+msgid "Network traffic data type"
+msgstr "Rodzaj danych o ruchu sieciowym"
+
+msgid "Networks and profiles"
+msgstr "Sieci i profile"
+
+msgid "Next Aura RGB effects"
+msgstr "Następne efekty Aura RGB"
+
+msgid "Opens ASUSWRT Accessibility settings."
+msgstr "Otwiera ustawienia ASUSWRT Accessibility."
+
+msgid "Override DNS privacy settings"
+msgstr "Zastępowanie ustawień prywatności DNS"
+
+msgid "Parental controls"
+msgstr "Kontrola rodzicielska"
+
+msgid "Password"
+msgstr "Hasło"
+
+msgid "Pause Internet access"
+msgstr "Wstrzymaj dostęp do Internetu"
+
+msgid "Port forwarding"
+msgstr "Przekierowanie portów"
+
+msgid "Port forwarding rules"
+msgstr "Przekierowania portów"
+
+msgid "PPPoE password"
+msgstr "Hasło PPPoE"
+
+msgid "PPPoE username"
+msgstr "Nazwa użytkownika PPPoE"
+
+msgid "PPTP Network Place support"
+msgstr "Sąsiedztwo sieciowe PPTP"
+
+msgid "Previous Aura RGB effects"
+msgstr "Poprzednie efekty Aura RGB"
+
+msgid "Primary DNS server for the Internet connection"
+msgstr "Pierwszy serwer DNS połączenia internetowego"
+
+msgid "QoS settings type"
+msgstr "Rodzaj ustawień QoS"
+
+msgid "Quick Internet Setup"
+msgstr "Szybka konfiguracja Internetu"
+
+msgid "Reconnect device"
+msgstr "Połącz urządzenie ponownie"
+
+msgid "Remove entry"
+msgstr "Usuń wpis"
+
+msgid "Remove row"
+msgstr "Usuń wiersz"
+
+msgid "Repeater mode"
+msgstr "Tryb powtarzacza"
+
+msgid "Report period"
+msgstr "Okres raportu"
+
+msgid "Restore the default Aura RGB color"
+msgstr "Przywróć domyślny kolor Aura RGB"
+
+msgid "Return to the tab with the Aura RGB settings."
+msgstr "Wróć do karty z ustawieniami Aura RGB."
+
+msgid "Router address"
+msgstr "Adres routera"
+
+msgid "Router administrator password"
+msgstr "Hasło administratora routera"
+
+msgid "Router administrator username"
+msgstr "Nazwa administratora routera"
+
+msgid "Router details"
+msgstr "Szczegóły routera"
+
+msgid "Router LAN IP address"
+msgstr "Adres IP routera w sieci LAN"
+
+msgid "Router menu"
+msgstr "Menu routera"
+
+msgid "Router status details"
+msgstr "Szczegóły stanu routera"
+
+msgid "Routing table"
+msgstr "Tablica routingu"
+
+msgid "Saved router configuration file"
+msgstr "Plik zapisanej konfiguracji routera"
+
+msgid "Search ASUS Help"
+msgstr "Szukaj w pomocy ASUS"
+
+msgid "Search the table"
+msgstr "Szukaj w tabeli"
+
+msgid "Secondary DNS server for the Internet connection"
+msgstr "Drugi serwer DNS połączenia internetowego"
+
+msgid "Security change notifications"
+msgstr "Powiadomienia o zmianach bezpieczeństwa"
+
+msgid "Separate the 2.4 GHz and 5 GHz networks"
+msgstr "Rozdziel sieci 2,4 GHz i 5 GHz"
+
+msgid "Settings tabs"
+msgstr "Zakładki ustawień"
+
+msgid "Show password"
+msgstr "Pokaż hasło"
+
+msgid "Skip creating an IoT network"
+msgstr "Pomiń tworzenie sieci IoT"
+
+msgid "Subnet mask for the VPN route"
+msgstr "Maska podsieci dla trasy VPN"
+
+msgid "System default browser"
+msgstr "Przeglądarka domyślna systemu"
+
+msgid "System LED night mode"
+msgstr "Tryb nocny diod LED systemu"
+
+msgid "System LEDs"
+msgstr "Diody LED systemu"
+
+msgid "System log"
+msgstr "Dziennik systemowy"
+
+msgid "The Aura RGB palette is unavailable. Check the selected effect and try again."
+msgstr "Paleta Aura RGB jest teraz niedostępna. Sprawdź wybrany efekt i spróbuj ponownie."
+
+msgid "Trackers"
+msgstr "Elementy śledzące"
+
+msgid "Traffic monitoring period"
+msgstr "Okres monitorowania ruchu"
+
+msgid "Traffic unit"
+msgstr "Jednostka ruchu"
+
+msgid "Upload bandwidth"
+msgstr "Przepustowość wysyłania"
+
+msgid "Username"
+msgstr "Nazwa użytkownika"
+
+msgid "VPN help"
+msgstr "Pomoc dotycząca VPN"
+
+msgid "VPN password"
+msgstr "Hasło użytkownika VPN"
+
+msgid "VPN username"
+msgstr "Nazwa użytkownika VPN"
+
+msgid "WAN connection type"
+msgstr "Typ połączenia WAN"
+
+msgid "Website and app filtering"
+msgstr "Filtrowanie stron i aplikacji"
+
+msgid "Wi-Fi log"
+msgstr "Dziennik Wi-Fi"
+
+msgid "Wireless router mode"
+msgstr "Tryb routera bezprzewodowego"
+
+msgid "{band_name} — channel bandwidth"
+msgstr "{band_name} — szerokość kanału"
+
+msgid "{band_name} — control channel"
+msgstr "{band_name} — kanał sterujący"
+
+msgid "{band_name} — extension channel"
+msgstr "{band_name} — kanał rozszerzający"
+
+msgid "Menu link &names"
+msgstr "&Nazwy linków w menu"
+
+msgid "Add-on names"
+msgstr "Nazwy z dodatku"
+
+msgid "ASUSWRT names"
+msgstr "Nazwy z panelu ASUSWRT"
+
+msgid "Both names when different"
+msgstr "Obie nazwy, gdy się różnią"
+
+msgid "Menu link speech &order"
+msgstr "&Kolejność odczytu linków w menu"
+
+msgid "Link, then name"
+msgstr "Link, potem nazwa"
+
+msgid "Name, then link"
+msgstr "Nazwa, potem link"

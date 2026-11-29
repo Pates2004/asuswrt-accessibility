@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ASUSWRT Accessibility</title>
+<main>
+  <h1>ASUSWRT Accessibility</h1>
+  <p>This add-on helps you use the ASUS ROG Strix GS-BE7200 web interface in NVDA browse mode with Firefox, Chrome, and Edge. It recognizes 192.168.50.1, asusrouter.com, and www.asusrouter.com.</p>
+
+  <h2>Getting started and setting the router address</h2>
+  <ol>
+    <li>Install the add-on in NVDA and restart NVDA.</li>
+    <li>Open the router page in your browser. Refresh the tab if it is already open.</li>
+    <li>For a different address, open the NVDA menu and go to Preferences, Settings, ASUSWRT Accessibility. Enter it under Router address. For HTTPS, include <code>https://</code> and the port if it is different from 443. Select Apply or OK.</li>
+    <li>Open ASUS router interface uses the entered address and the selected browser. Cancel discards changes since the last time you applied the settings.</li>
+  </ol>
+  <p>To assign your own shortcut, open the NVDA menu and go to Preferences, Input Gestures. In the ASUSWRT Accessibility category, select Opens ASUSWRT Accessibility settings, choose Add, and press the key combination you want to use.</p>
+  <p>The add-on selects English or Polish based on NVDA's language. Messages and labels supplied directly by the router follow the ASUSWRT language.</p>
+
+  <h2>Navigation</h2>
+  <ul>
+    <li>In NVDA browse mode, use <kbd>H</kbd> for headings, <kbd>K</kbd> for links, <kbd>B</kbd> for buttons, and <kbd>D</kbd> for landmarks.</li>
+    <li><kbd>NVDA+F7</kbd> opens the Elements List, which includes links and headings.</li>
+    <li>Move through menu items and tabs with <kbd>Tab</kbd>, <kbd>Shift+Tab</kbd>, or <kbd>K</kbd> in browse mode. Press <kbd>Enter</kbd> to open an item. NVDA switches to browse mode to reach menu items that cannot receive browser focus.</li>
+    <li>On the login screen, use <kbd>Tab</kbd> to reach Log in and <kbd>Enter</kbd> to submit the form. Tab also includes the optional verification code field when it is shown.</li>
+    <li>Use the router's buttons to save settings. In the setup wizard, NVDA can also announce the router's validation message when a form has an error.</li>
+  </ul>
+  <p>The Menu link names setting lets you choose the add-on name, the ASUSWRT caption, or both when they differ. Menu link speech order defaults to Link, then name.</p>
+
+  <h2>Aura RGB</h2>
+  <p>Lighting controls are on the router dashboard. In browse mode, <kbd>B</kbd> moves through buttons and Aura controls. NVDA announces the lighting switch and night mode state, along with the selected effect when the router exposes it.</p>
+  <p>For an effect that supports a custom color, select Choose Aura RGB color. Enter a hue from 0 to 359 degrees. Approximate values are 0 for red, 60 for yellow, 120 for green, and 240 for blue. The palette rounds to a position available at the current zoom. Restore the default Aura RGB color uses the router's action to reset the color.</p>
+  <p>The system LEDs have a separate switch. On the GS-BE7200, open AiMesh, choose System Settings, then press <kbd>B</kbd> to reach System LEDs. NVDA reads the state of the switch.</p>
+
+  <h2>How the add-on works</h2>
+  <p>Firefox and Chrome provide the page structure to NVDA through IAccessible2. The add-on checks the page address and enriches NVDA's browse mode buffer. It gives menu items and actions appropriate roles and derives field labels from the router interface. Activation invokes the original ASUS action, and the router validates and saves the settings.</p>
+  <p>Choosing an Aura hue uses the position in the router's original palette. Before activation, the add-on checks the tab, the frame, and the position of the palette.</p>
+
+  <h2>Updating from version 0.1</h2>
+  <p>If Chrome or Edge still has the browser extension named Panel routera ASUS dla NVDA, remove it from the Extensions page and refresh the router tab. You can then turn off Developer mode.</p>
+</main>
+</html>
