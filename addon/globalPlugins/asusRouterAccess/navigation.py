@@ -1,5 +1,6 @@
 from functools import lru_cache
 from itertools import islice
+import re
 from urllib.parse import urlsplit
 from weakref import WeakSet
 
@@ -8,7 +9,7 @@ import api
 import browseMode
 import config
 from comtypes import COMError
-from controlTypes import OutputReason, Role, State
+from controlTypes import Role, State
 from logHandler import log
 from NVDAObjects.IAccessible import IAccessible
 import textInfos
@@ -44,6 +45,7 @@ LINK_NAMES = {
     "Advanced_BasicFirewall_Content_menu": _("Firewall"),
     "QIS_wizard_menu": _("Quick Internet Setup"),
     "SDN_menu": _("Networks and profiles"),
+    "adguard_ad_container_top": _("AdGuard DNS website"),
 }
 ACTION_NAMES = {
     "button": _("Log in"),
@@ -86,6 +88,8 @@ FIELD_NAMES = {
     "client_option": _("Device"),
     "pptpd_clientlist_username": _("VPN username"),
     "pptpd_clientlist_password": _("VPN password"),
+    "vpnc_des_edit": _("VPN profile name"),
+    "ssk_wgc_priv": _("WireGuard private key"),
     "pptpd_sr_ipaddr": _("Network address for the VPN route"),
     "pptpd_sr_netmask": _("Subnet mask for the VPN route"),
     "ark_mals_switch": _("Block malicious websites"),
@@ -150,10 +154,12 @@ GENERIC_ACTION_ROLES = frozenset((
 ))
 CONTAINER_TAGS = frozenset(("html", "body", "main", "nav", "form", "table", "tbody", "tr"))
 FIELD_TITLE_CLASSES = frozenset(("inputTitle", "inputTitleContainer", "inputLabel"))
-LIVE_STATE_CLASSES = frozenset(("switch", "icon_switch", "scheme_bg", "secureInput"))
+LIVE_STATE_CLASSES = frozenset(("switch", "icon_switch", "scheme_bg", "secureInput", "clientIcon"))
 DIALOG_NAMES = {"http_desc_component": _("HTTP access"), "popup_https_desc": _("HTTPS access")}
 QIS_PATH = "/QIS_wizard.htm"
 LOGIN_PATH = "/Main_Login.asp"
+WIRELESS_PROFESSIONAL_PATH = "/Advanced_WAdvanced_Content.asp"
+POWER_SLIDER_CLASS = "ui-slider-handle"
 QIS_SUBMIT_CLASSES = frozenset(("desktop_applyBtn", "mobile_applyBtn", "mobileApply"))
 CLASS_NAMES = {
     "add_btn": _("Add row"), "edit_btn": _("Edit row"), "remove_btn": _("Remove row"),
@@ -170,6 +176,8 @@ PAGE_CLASS_NAMES = {
     },
     "/Advanced_PortTrigger_Content.asp": {"addRule": _("Add port triggering rule")},
     "/Advanced_VPNClient_Content.asp": {"svr_list_add_icon": _("Add VPN client profile")},
+    "/AdaptiveQoS_Bandwidth_Monitor.asp": {"clientIcon": _("Applications for this device")},
+    "/MLO.asp": {"icon_switch": _("Multi-Link Operation (MLO)")},
     "/TrafficAnalyzer_Statistic.asp": {"clean_log": _("Clear traffic statistics")},
     QIS_PATH: {"icon_eye_close": _("Show password"), "icon_eye_open": _("Hide password")},
 }
@@ -190,6 +198,7 @@ LOG_FIELDS = {
     "/Main_IPTStatus_Content.asp": _("Port forwarding rules"),
     "/Main_ConnStatus_Content.asp": _("Network connections"),
     "/Main_Security_Change_Notification.asp": _("Security change notifications"),
+    "/Main_Analysis_Content.asp": _("Network diagnostics output"),
     "/Main_Netstat_Content.asp": _("netstat output"),
 }
 
@@ -237,6 +246,37 @@ def known_field_label(path, element_id, style, role):
     return None
 
 
+def contextual_label_scope(path, element_id, role, style):
+    if path == "/Advanced_WANPort_Content.asp" and not element_id:
+        if role == Role.RADIOBUTTON and "content_input_fd" in style:
+            return "routing_table"
+        if role == Role.EDITABLETEXT and "input_32_table" in style:
+            return "watchdog_table"
+    if path == "/index.asp" and role == Role.LINK and not element_id:
+        return "copyDdns"
+    if path == "/Advanced_VPNServer_Content.asp" and "svr_item_switch_container" in style:
+        return "srv_profile_list"
+    return None
+
+
+def contextual_labels(scope, fields):
+    if scope == "routing_table":
+        matches = [field for field in fields if field["role"] == Role.RADIOBUTTON
+                   and "content_input_fd" in field.get(CLASS, "").split()]
+        labels = (_("Enable Dual WAN routing rules — Yes"), _("Enable Dual WAN routing rules — No"))
+    elif scope == "watchdog_table":
+        matches = [field for field in fields if field["role"] == Role.EDITABLETEXT
+                   and "input_32_table" in field.get(CLASS, "").split()]
+        # The expected-answer field is optional. The probe hostname is the first input.
+        labels = (_("DNS probe hostname"), _("Expected DNS probe answer"))[:len(matches)]
+    else:
+        matches = [field for field in fields if field["role"] == Role.LINK and CLICK in field]
+        labels = (_("Copy the DDNS hostname"),)
+    if len(matches) != len(labels):
+        return {}
+    return {field["uniqueID"]: label for field, label in zip(matches, labels) if "uniqueID" in field}
+
+
 def field_label(obj, path):
     attributes = getattr(obj, "IA2Attributes", {})
     styles = attributes.get("class", "").split()
@@ -252,21 +292,6 @@ def field_label(obj, path):
             option = text_label(sibling)
             if len(option) > 90:
                 option = ""
-        if (path == "/Advanced_WANPort_Content.asp" and obj.role == Role.RADIOBUTTON
-                and "content_input_fd" in styles):
-            for parent in islice(parents(obj.parent), 7):
-                if getattr(parent, "IA2Attributes", {}).get("id") == "routing_table":
-                    answer = option.casefold().rstrip(".")
-                    if answer in ("tak", "yes") or sibling and sibling.role == Role.RADIOBUTTON:
-                        return _("Enable Dual WAN routing rules — Yes")
-                    if answer in ("nie", "no"):
-                        return _("Enable Dual WAN routing rules — No")
-                    earlier = obj.previous
-                    if earlier and earlier.role in (Role.STATICTEXT, Role.TEXTFRAME):
-                        earlier = earlier.previous
-                    if earlier and earlier.role == Role.RADIOBUTTON:
-                        return _("Enable Dual WAN routing rules — No")
-                    break
     for node in islice(parents(obj), 7):
         previous = node.previous
         if previous:
@@ -322,6 +347,24 @@ class QisFormField(IAccessible):
         return FIELD_NAMES.get(self.IA2Attributes.get("id")) or super()._get_name()
 
 
+class TransmitPowerSlider(IAccessible):
+    def _get_name(self):
+        return _("Wi-Fi transmit power")
+
+    def _get_role(self):
+        return Role.SLIDER
+
+    def _get_value(self):
+        try:
+            for parent in islice(parents(self.parent), 4):
+                for child in islice(parent.children, 16):
+                    if getattr(child, "IA2Attributes", {}).get("id") == "tx_power_desc":
+                        return text_label(child) or super()._get_value()
+        except (COMError, AttributeError, LookupError):
+            pass
+        return super()._get_value()
+
+
 def router_overlay_class(obj, configured_address):
     if not isinstance(obj, IAccessible) or obj.appModule.appName not in ("chrome", "firefox", "msedge"):
         return None
@@ -330,7 +373,8 @@ def router_overlay_class(obj, configured_address):
         element_id = attributes.get("id")
         login = element_id == "button" and "login-btn-bg" in attributes.get("class", "").split()
         qis_field = element_id in FIELD_NAMES and obj.role in FIELD_ROLES
-        if not login and not qis_field:
+        power_slider = POWER_SLIDER_CLASS in attributes.get("class", "").split()
+        if not login and not qis_field and not power_slider:
             return None
         for parent in islice(parents(obj.parent), 12):
             if parent.role == Role.DOCUMENT:
@@ -342,6 +386,8 @@ def router_overlay_class(obj, configured_address):
                     return LoginButton
                 if qis_field and path == QIS_PATH:
                     return QisFormField
+                if power_slider and path == WIRELESS_PROFESSIONAL_PATH:
+                    return TransmitPowerSlider
                 return None
     except (COMError, AttributeError, LookupError, ValueError):
         return None
@@ -351,6 +397,8 @@ def router_overlay_class(obj, configured_address):
 def synthetic_action(attrs, login):
     element_id = attrs.get(ID, "")
     if attrs["role"] in GENERIC_ACTION_ROLES and element_id.endswith(("_menu", "_tab")):
+        return "link"
+    if element_id == "adguard_ad_container_top" and CLICK in attrs and attrs["role"] in GENERIC_ACTION_ROLES:
         return "link"
     if element_id in ACTION_NAMES and (element_id != "button" or login):
         return "button"
@@ -411,6 +459,21 @@ def text_indexes(parts, start, end):
 
 def joined_text(parts, indexes):
     return " ".join("".join(parts[index] for index in indexes).split())
+
+
+def vpn_switch_labels(parts):
+    protocols = {name.casefold(): name for name in ("PPTP", "OpenVPN", "IPsec", "WireGuard")}
+    switches = [part.field for part in parts if isinstance(part, textInfos.FieldCommand)
+                and part.command == "controlStart"
+                and "svr_item_switch_container" in part.field.get(CLASS, "").split()]
+    text = " ".join(part for part in parts if isinstance(part, str))
+    names = tuple(dict.fromkeys(re.findall(r"\b(?:pptp|openvpn|ipsec|wireguard)\b", text.casefold())))
+    if len(names) != len(switches):
+        return {}
+    return {
+        field["uniqueID"]: _("{protocol} VPN server switch").format(protocol=protocols[name])
+        for field, name in zip(switches, names) if "uniqueID" in field
+    }
 
 
 def hide_repeated_game_thumbnails(parts):
@@ -486,21 +549,16 @@ class RouterTextInfo:
             hide_repeated_game_thumbnails(parts)
         return parts
 
-    def getControlFieldSpeech(self, attrs, ancestorAttrs, fieldType, formatConfig=None, extraDetail=False, reason=None):
-        if (
-            not extraDetail
-            and getattr(self.obj, "asus_router_navigation", None)
-            and is_menu_entry(attrs)
-            and reason in (OutputReason.CARET, OutputReason.FOCUS, OutputReason.QUICKNAV, OutputReason.SAYALL)
-        ):
-            reason = OutputReason.CARET if config.conf[SETTINGS]["menuRoleFirst"] else OutputReason.QUICKNAV
-        return super().getControlFieldSpeech(attrs, ancestorAttrs, fieldType, formatConfig, extraDetail, reason)
-
     def _action_context(self, attrs, style):
         controller = self.obj.asus_router_navigation
         page_classes = PAGE_CLASS_NAMES.get(controller.path, {})
         if controller.path == "/AiMesh.asp" and attrs.get(ID) == "manage":
             return _("Manage AiMesh device")
+        scope = contextual_label_scope(controller.path, attrs.get(ID), attrs["role"], style)
+        if scope:
+            name = controller.label_in_scope(scope, attrs.get("uniqueID"))
+            if name:
+                return name
         for key in style:
             name = page_classes.get(key) or CLASS_NAMES.get(key)
             if name:
@@ -533,6 +591,11 @@ class RouterTextInfo:
             return attrs
         element_id = attrs.get(ID, "")
         style = attrs.get(CLASS, "").split()
+        if controller.path == WIRELESS_PROFESSIONAL_PATH and POWER_SLIDER_CLASS in style:
+            attrs["role"] = Role.SLIDER
+            attrs["name"] = _("Wi-Fi transmit power")
+            attrs["_asusRouterType"] = "slider"
+            return attrs
         if LIVE_STATE_CLASSES.intersection(style):
             current = controller.object_for_field(attrs)
             try:
@@ -586,13 +649,24 @@ class RouterTextInfo:
             if controller.path == QIS_PATH and known:
                 attrs["name"] = known
             elif not (attrs.get("name") or "").strip():
-                label = known or attrs.get("placeholder") or controller.label_for_field(attrs)
+                scope = contextual_label_scope(controller.path, element_id, role, style)
+                label = (known or attrs.get("placeholder") or controller.label_in_scope(scope, attrs.get("uniqueID"))
+                         or controller.label_for_field(attrs))
                 if label:
                     attrs["name"] = label
         if role in (Role.BUTTON, Role.SWITCH, Role.TAB, Role.TOGGLEBUTTON, Role.TREEVIEW) and not attrs.get("name"):
             label = ACTION_NAMES.get(element_id) or FIELD_NAMES.get(element_id) or self._action_context(attrs, style)
             if label:
                 attrs["name"] = label
+        if role == Role.LINK and CLICK in attrs and not attrs.get("name"):
+            scope = contextual_label_scope(controller.path, element_id, role, style)
+            label = controller.label_in_scope(scope, attrs.get("uniqueID"))
+            if label:
+                attrs["name"] = label
+        if controller.path == "/AdaptiveQoS_Bandwidth_Monitor.asp" and "clientIcon" in style:
+            if "opened" in style or "closed" in style:
+                attrs["states"].difference_update((State.EXPANDED, State.COLLAPSED))
+                attrs["states"].add(State.EXPANDED if "opened" in style else State.COLLAPSED)
         if element_id == "welcome_button" or (
             self.obj.router_is_login and element_id == "button" and "login-btn-bg" in style
         ):
@@ -609,6 +683,7 @@ class RouterNavigation:
         self.standard_nodes = buffer._iterNodesByType
         self.standard_activate = buffer._activatePosition
         self.label_cache = {}
+        self.contextual_label_cache = {}
         buffer.router_is_login = self.path == LOGIN_PATH
         self.text_info = router_text_info_class(self.standard_text_info)
         buffer.TextInfo = self.text_info
@@ -672,12 +747,34 @@ class RouterNavigation:
             return name
         return self.label_cache[key]
 
+    def label_in_scope(self, scope, identifier):
+        if not scope or identifier is None:
+            return None
+        if scope not in self.contextual_label_cache:
+            item = next(self.buffer._iterNodesByAttribs({ID: [scope]}, "next", None, "landmark"), None)
+            if item is None:
+                return None
+            info = item.textInfo
+            original = self.standard_text_info(self.buffer, textInfos.offsets.Offsets(info._startOffset, info._endOffset))
+            parts = original.getTextWithFields()
+            if scope == "srv_profile_list":
+                labels = vpn_switch_labels(parts)
+            else:
+                fields = [part.field for part in parts
+                          if isinstance(part, textInfos.FieldCommand) and part.command == "controlStart"]
+                labels = contextual_labels(scope, fields)
+            if labels:
+                self.contextual_label_cache[scope] = labels
+        return self.contextual_label_cache.get(scope, {}).get(identifier)
+
     def _router_items(self, node_type, direction, pos):
         if node_type in ("link", "unvisitedLink"):
             # A matching container would consume the offset shared with its first link.
             attrs = [{CLICK: [VBufStorage_findMatch_notEmpty]}, {ID: list(LINK_NAMES)}]
         elif node_type in ("button", "formField"):
             attrs = [{ID: [VBufStorage_findMatch_notEmpty]}, {CLICK: [VBufStorage_findMatch_notEmpty]}]
+            if node_type == "formField" and self.path == WIRELESS_PROFESSIONAL_PATH:
+                attrs.append({CLASS: [VBufStorage_findMatch_word(POWER_SLIDER_CLASS)]})
         elif node_type == "landmark":
             attrs = {ID: list(LANDMARKS)}
         elif node_type == "heading" or node_type in ("heading1", "heading2"):
@@ -690,7 +787,7 @@ class RouterNavigation:
             except LookupError:
                 continue
             kind = field.get("_asusRouterType")
-            if kind == node_type or (node_type == "formField" and kind == "button") or (node_type == "unvisitedLink" and kind == "link") or (
+            if kind == node_type or (node_type == "formField" and kind in ("button", "slider")) or (node_type == "unvisitedLink" and kind == "link") or (
                 node_type.startswith("heading") and kind == "heading" and node_type[7:] == field.get("level")
             ):
                 yield item
@@ -955,6 +1052,12 @@ def update_focused_document(obj, configured_address):
         return
     try:
         label = field_label(obj, controller.path)
+        attributes = getattr(obj, "IA2Attributes", {})
+        scope = contextual_label_scope(controller.path, attributes.get("id"), obj.role,
+                                       attributes.get("class", "").split())
+        if scope:
+            handle, identifier = buffer.getIdentifierFromNVDAObject(obj)
+            label = controller.label_in_scope(scope, (str(handle), str(identifier))) or label
     except (COMError, AttributeError, LookupError, NotImplementedError):
         return
     if label:

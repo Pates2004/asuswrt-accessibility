@@ -65,12 +65,6 @@ class RouterSettingsPanel(SettingsPanel):
             choices=[_("Add-on names"), _("ASUSWRT names"), _("Both names when different")],
         )
         self.menu_names.SetSelection(MENU_NAME_MODES.index(config.conf[SETTINGS]["menuNameMode"]))
-        self.menu_order = helper.addLabeledControl(
-            _("Menu link speech &order"),
-            wx.Choice,
-            choices=[_("Link, then name"), _("Name, then link")],
-        )
-        self.menu_order.SetSelection(0 if config.conf[SETTINGS]["menuRoleFirst"] else 1)
         helper.addItem(wx.Button(self, label=_("&Open ASUS router interface"))).Bind(wx.EVT_BUTTON, self.open_panel)
         helper.addItem(wx.Button(self, label=_("&User guide"))).Bind(wx.EVT_BUTTON, self.open_help)
 
@@ -94,7 +88,6 @@ class RouterSettingsPanel(SettingsPanel):
         previous_address = settings["address"]
         settings["address"] = address
         settings["menuNameMode"] = MENU_NAME_MODES[self.menu_names.GetSelection()]
-        settings["menuRoleFirst"] = self.menu_order.GetSelection() == 0
         if address != previous_address:
             detach_router_documents(address)
         self.address.ChangeValue(address)
@@ -129,7 +122,6 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
         config.conf.spec[SETTINGS] = {
             "address": f"string(default='{DEFAULT_ADDRESS}')",
             "menuNameMode": "option('addon', 'router', 'both', default='addon')",
-            "menuRoleFirst": "boolean(default=True)",
         }
         NVDASettingsDialog.categoryClasses.append(RouterSettingsPanel)
 

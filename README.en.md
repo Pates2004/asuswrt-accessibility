@@ -16,7 +16,6 @@ An NVDA add-on for navigating the [ASUSWRT](https://www.asus.com/content/asuswrt
 - For a different router address, enter it under **Router address** and select **OK** or **Apply**. Include the scheme and any nonstandard port for HTTPS, for example `https://192.168.50.1:8443/`.
 - **Open ASUS router interface** uses the address in the field and the selected browser. You can also use the system default browser.
 - **Menu link names** offers add-on names, ASUSWRT names, or both when different. NVDA reads the router's caption when the add-on has no name for an item.
-- **Menu link speech order** offers **Link, then name** or **Name, then link**. The defaults announce the role first and use one name.
 - To assign a shortcut, open **Preferences → Input Gestures → ASUSWRT Accessibility**, select **Opens ASUSWRT Accessibility settings**, and choose **Add**. The command starts without a shortcut.
 
 ## Navigating the router

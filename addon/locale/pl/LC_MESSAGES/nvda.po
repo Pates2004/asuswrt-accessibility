@@ -477,11 +477,35 @@ msgstr "Nazwy z panelu ASUSWRT"
 msgid "Both names when different"
 msgstr "Obie nazwy, gdy się różnią"
 
-msgid "Menu link speech &order"
-msgstr "&Kolejność odczytu linków w menu"
+msgid "Network diagnostics output"
+msgstr "Wynik diagnostyki sieci"
 
-msgid "Link, then name"
-msgstr "Link, potem nazwa"
+msgid "Applications for this device"
+msgstr "Aplikacje tego urządzenia"
 
-msgid "Name, then link"
-msgstr "Nazwa, potem link"
+msgid "Copy the DDNS hostname"
+msgstr "Kopiuj nazwę hosta DDNS"
+
+msgid "DNS probe hostname"
+msgstr "Nazwa hosta do testu DNS"
+
+msgid "Expected DNS probe answer"
+msgstr "Oczekiwana odpowiedź testu DNS"
+
+msgid "AdGuard DNS website"
+msgstr "Witryna AdGuard DNS"
+
+msgid "Multi-Link Operation (MLO)"
+msgstr "Praca wielołączowa (MLO)"
+
+msgid "{protocol} VPN server switch"
+msgstr "Przełącznik serwera VPN {protocol}"
+
+msgid "Wi-Fi transmit power"
+msgstr "Moc nadawania Wi-Fi"
+
+msgid "VPN profile name"
+msgstr "Nazwa profilu VPN"
+
+msgid "WireGuard private key"
+msgstr "Klucz prywatny WireGuard"

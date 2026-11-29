@@ -16,7 +16,6 @@ Dodatek NVDA ułatwiający obsługę panelu [ASUSWRT](https://www.asus.com/conte
 - Jeśli router ma inny adres, wpisz go w polu **Adres routera** i zatwierdź przez **OK** lub **Zastosuj**. Przykładowy adres HTTPS z niestandardowym portem to `https://192.168.50.1:8443/`.
 - Przycisk **Otwórz panel ASUS** korzysta z adresu w polu i wybranej przeglądarki. Możesz wybrać też domyślną przeglądarkę systemu.
 - **Nazwy linków w menu** pozwalają używać nazw z dodatku, nazw z ASUSWRT albo obu, gdy się różnią. Jeśli dodatek nie ma własnej nazwy, NVDA czyta nazwę panelu.
-- **Kolejność odczytu linków w menu** można ustawić na **Link, potem nazwa** albo **Nazwa, potem link**. Domyślnie dodatek odczytuje typ i jedną nazwę.
 - Własną kombinację przypiszesz w **Preferencje → Zdarzenia wejścia → ASUSWRT Accessibility → Otwiera ustawienia ASUSWRT Accessibility**. Zaznacz polecenie, wybierz **Dodaj**, naciśnij kombinację, a potem zapisz zmiany. Polecenie początkowo nie ma przypisanego skrótu.
 
 ## Nawigacja po routerze
