@@ -509,3 +509,75 @@ msgstr "Nazwa profilu VPN"
 
 msgid "WireGuard private key"
 msgstr "Klucz prywatny WireGuard"
+
+msgid "Real-time traffic measurements"
+msgstr "Pomiary ruchu w czasie rzeczywistym"
+
+msgid "Receiving"
+msgstr "Pobieranie"
+
+msgid "Sending"
+msgstr "Wysyłanie"
+
+msgid "Current rate"
+msgstr "Bieżąca szybkość"
+
+msgid "Average rate"
+msgstr "Średnia szybkość"
+
+msgid "Peak rate"
+msgstr "Maksymalna szybkość"
+
+msgid "Total transfer"
+msgstr "Łączny transfer"
+
+msgid "Traffic Analyzer measurements"
+msgstr "Pomiary analizatora ruchu"
+
+msgid "Total traffic"
+msgstr "Łączny ruch"
+
+msgid "Selected traffic"
+msgstr "Wybrany ruch"
+
+msgid "Share of total traffic"
+msgstr "Udział w całym ruchu"
+
+msgid "Dashboard network measurements"
+msgstr "Pomiary sieci na pulpicie"
+
+msgid "Downloaded"
+msgstr "Pobrano"
+
+msgid "Uploaded"
+msgstr "Wysłano"
+
+msgid "Average latency"
+msgstr "Średnie opóźnienie"
+
+msgid "Average jitter"
+msgstr "Średnie wahania opóźnienia"
+
+msgid "Bandwidth Monitor measurements"
+msgstr "Pomiary monitora przepustowości"
+
+msgid "Download rate"
+msgstr "Szybkość pobierania"
+
+msgid "Upload rate"
+msgstr "Szybkość wysyłania"
+
+msgid "No current measurements are available."
+msgstr "Brak aktualnych pomiarów."
+
+msgid "Measurements"
+msgstr "Pomiary"
+
+msgid "Measurement"
+msgstr "Pomiar"
+
+msgid "Value"
+msgstr "Wartość"
+
+msgid "&Close"
+msgstr "&Zamknij"

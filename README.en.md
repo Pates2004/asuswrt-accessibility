@@ -33,9 +33,11 @@ An NVDA add-on for navigating the [ASUSWRT](https://www.asus.com/content/asuswrt
 
 The first-time setup wizard includes labels for administrator and Wi-Fi fields and can announce form validation messages. Aura RGB controls are on the router dashboard. The system LEDs use a separate switch in **AiMesh → System Settings**.
 
+On the dashboard, Bandwidth Monitor, Traffic Analyzer, and real-time traffic monitor, use `B` to find the measurements button. Press `Enter` to open a list of the currently available measurements. Use the arrow keys to read each row and `Esc` to close the list.
+
 ## How it works
 
-The add-on uses IAccessible2 and enriches NVDA's browse mode buffer with roles, names, and states for supported ASUSWRT controls. Activation runs the original ASUS action, and the router validates and saves the settings. CAPTCHA images, chart data, and some conditional views depend on the firmware and browser.
+The add-on uses IAccessible2 and enriches NVDA's browse mode buffer with roles, names, and states for supported ASUSWRT controls. Router controls invoke the original ASUS action. The router validates and saves the settings. CAPTCHA images, chart data, and some conditional views depend on the firmware and browser.
 
 See the [user guide](addon/doc/en/readme.html) for details. It is also available in the add-on's settings category.
 

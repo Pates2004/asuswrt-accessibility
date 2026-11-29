@@ -35,9 +35,11 @@ W trybie przeglądania NVDA:
 
 W kreatorze pierwszej konfiguracji dodatek nazywa pola administratora i sieci Wi-Fi oraz pomaga odczytać komunikaty walidacji. Ustawienia Aura RGB są na pulpicie. Diody systemowe mają osobny przełącznik w **AiMesh → Ustawienia systemowe**.
 
+Na pulpicie, w monitorze przepustowości, analizatorze ruchu i monitorze ruchu w czasie rzeczywistym użyj `B`, aby znaleźć przycisk z pomiarami. `Enter` otwiera listę z aktualnie dostępnymi wartościami. Czytaj kolejne pomiary strzałkami i zamknij listę klawiszem `Esc`.
+
 ## Jak to działa
 
-Dodatek korzysta z IAccessible2 i uzupełnia informacje w buforze trybu przeglądania NVDA. Dodaje role, nazwy i stany wybranym elementom ASUSWRT. Zatwierdzenie elementu wywołuje jego oryginalną akcję, a walidację oraz zapis wykonuje router. Obsługa obrazu CAPTCHA, dostęp do danych wykresów i dostępność niektórych ekranów zależą od wersji firmware'u i przeglądarki.
+Dodatek korzysta z IAccessible2 i uzupełnia informacje w buforze trybu przeglądania NVDA. Dodaje role, nazwy i stany wybranym elementom ASUSWRT. Kontrolki konfiguracji uruchamiają oryginalne akcje panelu. Walidację oraz zapis wykonuje router. Obsługa obrazu CAPTCHA, dostęp do danych wykresów i dostępność niektórych ekranów zależą od wersji firmware'u i przeglądarki.
 
 Więcej szczegółów jest w [instrukcji obsługi](addon/doc/pl/readme.html), dostępnej również w kategorii ustawień dodatku.
 

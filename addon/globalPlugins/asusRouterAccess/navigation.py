@@ -17,6 +17,7 @@ from virtualBuffers import VBufStorage_findMatch_notEmpty, VBufStorage_findMatch
 from virtualBuffers.gecko_ia2 import Gecko_ia2
 
 from .address import is_router_document
+from .charts import chart_anchor_title, show_chart
 
 
 addonHandler.initTranslation()
@@ -606,6 +607,11 @@ class RouterTextInfo:
                 style = live_classes.split()
         action = synthetic_action(attrs, self.obj.router_is_login)
         role = attrs["role"]
+        if (role in GENERIC_ACTION_ROLES or role == Role.TABLECELL) and CLICK not in attrs:
+            chart_title = chart_anchor_title(controller.path, element_id, controller.item_for_identifier)
+            if chart_title:
+                attrs.update(role=Role.BUTTON, name=chart_title, _asusRouterType="button", _asusRouterChart=True)
+                return attrs
         if action and role not in (Role.LINK, Role.BUTTON):
             attrs["states"].discard(State.CLICKABLE)
             if action == "link":
@@ -724,6 +730,16 @@ class RouterNavigation:
             )
         except (COMError, AttributeError, LookupError, TypeError, ValueError):
             return None
+
+    def item_for_identifier(self, identifier):
+        return next(self.buffer._iterNodesByAttribs({ID: [identifier]}, "next", None, "field"), None)
+
+    def text_for_identifier(self, identifier):
+        item = self.item_for_identifier(identifier)
+        try:
+            return item.textInfo.text if item else ""
+        except (COMError, LookupError):
+            return ""
 
     def label_for_field(self, attrs):
         key = (attrs.get("controlIdentifier_docHandle"), attrs.get("controlIdentifier_ID"))
@@ -1008,6 +1024,11 @@ class RouterNavigation:
             if attrs.get("_asusRouterType") not in ("link", "button"):
                 continue
             if State.UNAVAILABLE not in attrs["states"]:
+                if attrs.get("_asusRouterChart"):
+                    import wx
+
+                    wx.CallAfter(show_chart, self)
+                    return
                 candidate = self.object_for_field(attrs)
                 if candidate is not None:
                     if attrs.get(ID) == "hue_bar":
