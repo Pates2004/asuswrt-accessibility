@@ -261,6 +261,12 @@ msgstr "Wykres złośliwych witryn"
 msgid "Manage AiMesh device"
 msgstr "Zarządzanie urządzeniem AiMesh"
 
+msgid "AiMesh clients"
+msgstr "Klienci AiMesh"
+
+msgid "AiMesh network information"
+msgstr "Informacje o sieci AiMesh"
+
 msgid "Media Bridge mode"
 msgstr "Tryb Media Bridge"
 
@@ -498,8 +504,8 @@ msgstr "Witryna AdGuard DNS"
 msgid "Multi-Link Operation (MLO)"
 msgstr "Praca wielołączowa (MLO)"
 
-msgid "{protocol} VPN server switch"
-msgstr "Przełącznik serwera VPN {protocol}"
+msgid "{protocol} VPN server"
+msgstr "Serwer VPN {protocol}"
 
 msgid "Wi-Fi transmit power"
 msgstr "Moc nadawania Wi-Fi"
@@ -581,3 +587,9 @@ msgstr "Wartość"
 
 msgid "&Close"
 msgstr "&Zamknij"
+
+msgid "Vertical chart scale"
+msgstr "Skala pionowa wykresu"
+
+msgid "Maximum scale value"
+msgstr "Maksymalna wartość skali"

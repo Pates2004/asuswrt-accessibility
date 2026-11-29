@@ -33,11 +33,17 @@ An NVDA add-on for navigating the [ASUSWRT](https://www.asus.com/content/asuswrt
 
 The first-time setup wizard includes labels for administrator and Wi-Fi fields and can announce form validation messages. Aura RGB controls are on the router dashboard. The system LEDs use a separate switch in **AiMesh → System Settings**.
 
-On the dashboard, Bandwidth Monitor, Traffic Analyzer, and real-time traffic monitor, use `B` to find the measurements button. Press `Enter` to open a list of the currently available measurements. Use the arrow keys to read each row and `Esc` to close the list.
+On the dashboard, Bandwidth Monitor, Traffic Analyzer, and real-time traffic monitor, use `B` to find the measurements button. Press `Enter` to open a list of the currently available measurements. The dashboard list includes timestamped upload and download samples whenever the chart provides a data table. The real-time monitor list includes the chart scale marks. Use the arrow keys to read each row and `Esc` to close the list.
+
+On the VPN server page, press `B`, `Tab`, or `Shift+Tab` in browse mode to move through the protocol controls. When a switch is visible and its state can be identified, NVDA also reports whether the server is enabled.
+
+In AiMesh Topology, use `Tab` and `Shift+Tab` to move between Clients, Network Information, and Management. NVDA reports the selected tab.
 
 ## How it works
 
 The add-on uses IAccessible2 and enriches NVDA's browse mode buffer with roles, names, and states for supported ASUSWRT controls. Router controls invoke the original ASUS action. The router validates and saves the settings. CAPTCHA images, chart data, and some conditional views depend on the firmware and browser.
+
+For graphical VPN server switches, the add-on reads the colors of the small screen area occupied by the visible switch. This analysis runs locally in memory.
 
 See the [user guide](addon/doc/en/readme.html) for details. It is also available in the add-on's settings category.
 

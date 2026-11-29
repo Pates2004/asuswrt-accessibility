@@ -1,7 +1,10 @@
+from itertools import islice
 import re
 
 import addonHandler
 import api
+from comtypes import COMError
+from controlTypes import Role
 
 
 addonHandler.initTranslation()
@@ -17,6 +20,9 @@ CHARTS = {
             (_("Sending"), (
                 (_("Current rate"), "tx-current"), (_("Average rate"), "tx-avg"),
                 (_("Peak rate"), "tx-max"), (_("Total transfer"), "tx-total"),
+            )),
+            (_("Vertical chart scale"), (
+                ("25%", "xpst2"), ("50%", "xpst1"), ("70%", "xpst0"), (_("Maximum scale value"), "xpst3"),
             )),
         ),
     ),
@@ -44,6 +50,7 @@ CHARTS = {
 UNIT = r"(?:[kmgti]{0,2}(?:b(?:its?)?|bytes?)(?:/s|ps)?|ms|%)"
 MEASUREMENT = re.compile(rf"[+\-−]?[0-9][0-9 .,]*\s*(?:{UNIT})?", re.IGNORECASE)
 TRANSFER_UNIT = re.compile(rf"(?<![a-z]){UNIT}(?![a-z])", re.IGNORECASE)
+DASHBOARD_TIME = re.compile(r"\b\d{1,2}:\d{2}:\d{2}(?:\s?[AP]M)?\b", re.IGNORECASE)
 _showing_chart = False
 
 
@@ -75,6 +82,34 @@ def chart_rows(groups, read_text):
     return rows
 
 
+def dashboard_samples(chart):
+    pending = [(chart, 0)]
+    while pending:
+        obj, depth = pending.pop(0)
+        if obj.role != Role.TABLE:
+            if depth < 4 and obj.role in (Role.SECTION, Role.GROUPING, Role.TEXTFRAME, Role.PANE, Role.UNKNOWN):
+                pending.extend((child, depth + 1) for child in islice(obj.children, 8))
+            continue
+        entries = iter(obj.children)
+        header = next(entries, None)
+        if not header or header.childCount != 3 or getattr(header.firstChild, "name", None) != "Date":
+            continue
+        rows = []
+        for entry in islice(entries, 90):
+            if entry.role != Role.TABLEROW or entry.childCount != 3:
+                continue
+            time_cell, sent_cell, received_cell = entry.children
+            time = DASHBOARD_TIME.search(time_cell.name or "")
+            sent = measurement(sent_cell.name)
+            received = measurement(received_cell.name)
+            if time and sent and received and not (TRANSFER_UNIT.search(sent) or TRANSFER_UNIT.search(received)):
+                # ASUSWRT stores the table's two traffic values in KB/s.
+                rows.append((f"{_('Sending')} — {time.group()}", f"{sent} KB/s"))
+                rows.append((f"{_('Receiving')} — {time.group()}", f"{received} KB/s"))
+        return rows
+    return []
+
+
 def show_chart(controller):
     global _showing_chart
     if _showing_chart or not controller.is_attached or api.getFocusObject().treeInterceptor is not controller.buffer:
@@ -85,6 +120,13 @@ def show_chart(controller):
 
     _anchor, title, groups = CHARTS[controller.path]
     rows = chart_rows(groups, controller.text_for_identifier)
+    if controller.path == "/GameDashboard.asp":
+        try:
+            chart = controller.item_for_identifier("area_chart")
+            if chart and chart.obj:
+                rows.extend(dashboard_samples(chart.obj))
+        except (COMError, AttributeError, LookupError):
+            pass
     if not rows:
         ui.message(_("No current measurements are available."))
         return

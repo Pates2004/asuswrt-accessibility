@@ -35,11 +35,17 @@ W trybie przeglądania NVDA:
 
 W kreatorze pierwszej konfiguracji dodatek nazywa pola administratora i sieci Wi-Fi oraz pomaga odczytać komunikaty walidacji. Ustawienia Aura RGB są na pulpicie. Diody systemowe mają osobny przełącznik w **AiMesh → Ustawienia systemowe**.
 
-Na pulpicie, w monitorze przepustowości, analizatorze ruchu i monitorze ruchu w czasie rzeczywistym użyj `B`, aby znaleźć przycisk z pomiarami. `Enter` otwiera listę z aktualnie dostępnymi wartościami. Czytaj kolejne pomiary strzałkami i zamknij listę klawiszem `Esc`.
+Na pulpicie, w monitorze przepustowości, analizatorze ruchu i monitorze ruchu w czasie rzeczywistym użyj `B`, aby znaleźć przycisk z pomiarami. `Enter` otwiera listę z aktualnie dostępnymi wartościami. Na pulpicie lista obejmuje też próbki wysyłania i pobierania z czasem pomiaru, kiedy wykres udostępnia tabelę danych. W monitorze ruchu w czasie rzeczywistym lista zawiera oznaczenia skali wykresu. Czytaj kolejne pomiary strzałkami i zamknij listę klawiszem `Esc`.
+
+Na stronie serwerów VPN klawisze `B`, `Tab` i `Shift+Tab` przechodzą po kontrolkach poszczególnych protokołów w trybie przeglądania. Gdy przełącznik jest widoczny i dodatek rozpozna jego stan, NVDA zgłasza również, czy serwer jest włączony.
+
+W topologii AiMesh klawisze `Tab` i `Shift+Tab` przechodzą między zakładkami Klienci, Informacje o sieci i Zarządzanie. NVDA zgłasza wybraną zakładkę.
 
 ## Jak to działa
 
 Dodatek korzysta z IAccessible2 i uzupełnia informacje w buforze trybu przeglądania NVDA. Dodaje role, nazwy i stany wybranym elementom ASUSWRT. Kontrolki konfiguracji uruchamiają oryginalne akcje panelu. Walidację oraz zapis wykonuje router. Obsługa obrazu CAPTCHA, dostęp do danych wykresów i dostępność niektórych ekranów zależą od wersji firmware'u i przeglądarki.
+
+W przypadku graficznych przełączników serwerów VPN dodatek odczytuje kolory małego obszaru ekranu odpowiadającego widocznej kontrolce. Analiza odbywa się lokalnie, w pamięci.
 
 Więcej szczegółów jest w [instrukcji obsługi](addon/doc/pl/readme.html), dostępnej również w kategorii ustawień dodatku.
 

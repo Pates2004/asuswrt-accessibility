@@ -18,6 +18,7 @@ from virtualBuffers.gecko_ia2 import Gecko_ia2
 
 from .address import is_router_document
 from .charts import chart_anchor_title, show_chart
+from .vpn_state import VPN_SERVER_PATH, VPN_SWITCH_CLASS, visible_switch_state
 
 
 addonHandler.initTranslation()
@@ -182,6 +183,15 @@ PAGE_CLASS_NAMES = {
     "/TrafficAnalyzer_Statistic.asp": {"clean_log": _("Clear traffic statistics")},
     QIS_PATH: {"icon_eye_close": _("Show password"), "icon_eye_open": _("Hide password")},
 }
+AIMESH_CATEGORIES = {
+    "client": _("AiMesh clients"),
+    "network": _("AiMesh network information"),
+    "manage": _("Manage AiMesh device"),
+}
+VIRTUAL_TAB_CLASSES = {
+    VPN_SERVER_PATH: VPN_SWITCH_CLASS,
+    "/AiMesh.asp": "category_bg",
+}
 AIMESH_SWITCH_NAMES = {
     "newob_auto": _("AiMesh node Ethernet auto setup"),
     "eap": _("Ethernet backhaul mode"),
@@ -255,7 +265,7 @@ def contextual_label_scope(path, element_id, role, style):
             return "watchdog_table"
     if path == "/index.asp" and role == Role.LINK and not element_id:
         return "copyDdns"
-    if path == "/Advanced_VPNServer_Content.asp" and "svr_item_switch_container" in style:
+    if path == VPN_SERVER_PATH and VPN_SWITCH_CLASS in style:
         return "srv_profile_list"
     return None
 
@@ -466,13 +476,13 @@ def vpn_switch_labels(parts):
     protocols = {name.casefold(): name for name in ("PPTP", "OpenVPN", "IPsec", "WireGuard")}
     switches = [part.field for part in parts if isinstance(part, textInfos.FieldCommand)
                 and part.command == "controlStart"
-                and "svr_item_switch_container" in part.field.get(CLASS, "").split()]
+                and VPN_SWITCH_CLASS in part.field.get(CLASS, "").split()]
     text = " ".join(part for part in parts if isinstance(part, str))
     names = tuple(dict.fromkeys(re.findall(r"\b(?:pptp|openvpn|ipsec|wireguard)\b", text.casefold())))
     if len(names) != len(switches):
         return {}
     return {
-        field["uniqueID"]: _("{protocol} VPN server switch").format(protocol=protocols[name])
+        field["uniqueID"]: _("{protocol} VPN server").format(protocol=protocols[name])
         for field, name in zip(switches, names) if "uniqueID" in field
     }
 
@@ -553,8 +563,6 @@ class RouterTextInfo:
     def _action_context(self, attrs, style):
         controller = self.obj.asus_router_navigation
         page_classes = PAGE_CLASS_NAMES.get(controller.path, {})
-        if controller.path == "/AiMesh.asp" and attrs.get(ID) == "manage":
-            return _("Manage AiMesh device")
         scope = contextual_label_scope(controller.path, attrs.get(ID), attrs["role"], style)
         if scope:
             name = controller.label_in_scope(scope, attrs.get("uniqueID"))
@@ -664,6 +672,18 @@ class RouterTextInfo:
             label = ACTION_NAMES.get(element_id) or FIELD_NAMES.get(element_id) or self._action_context(attrs, style)
             if label:
                 attrs["name"] = label
+        if controller.path == "/AiMesh.asp" and "category_bg" in style and action == "button":
+            label = AIMESH_CATEGORIES.get(element_id)
+            if label:
+                attrs["role"] = Role.TAB
+                attrs["name"] = label
+                target = controller.object_for_field(attrs)
+                try:
+                    live_style = getattr(target, "IA2Attributes", {}).get("class", "").split()
+                except (AttributeError, COMError):
+                    live_style = []
+                if "clicked" in (live_style or style):
+                    attrs["states"].add(State.SELECTED)
         if role == Role.LINK and CLICK in attrs and not attrs.get("name"):
             scope = contextual_label_scope(controller.path, element_id, role, style)
             label = controller.label_in_scope(scope, attrs.get("uniqueID"))
@@ -673,6 +693,14 @@ class RouterTextInfo:
             if "opened" in style or "closed" in style:
                 attrs["states"].difference_update((State.EXPANDED, State.COLLAPSED))
                 attrs["states"].add(State.EXPANDED if "opened" in style else State.COLLAPSED)
+        if controller.path == VPN_SERVER_PATH and VPN_SWITCH_CLASS in style and State.UNAVAILABLE not in attrs["states"]:
+            enabled = visible_switch_state(self.obj, controller.object_for_field(attrs))
+            if enabled is not None:
+                attrs["role"] = Role.SWITCH
+                attrs["states"].add(State.CHECKABLE)
+                attrs["states"].discard(State.CHECKED)
+                if enabled:
+                    attrs["states"].add(State.CHECKED)
         if element_id == "welcome_button" or (
             self.obj.router_is_login and element_id == "button" and "login-btn-bg" in style
         ):
@@ -824,9 +852,9 @@ class RouterNavigation:
                 return True
         elif not self.buffer.passThrough:
             caret = self.buffer.makeTextInfo(textInfos.POSITION_CARET)
-            if self.tab_to_menu(direction, caret):
+            if self.tab_to_virtual_control(direction, caret):
                 return True
-            exit_result = self.tab_out_of_menu(direction, caret)
+            exit_result = self.tab_out_of_virtual_control(direction, caret)
             if exit_result is not None:
                 return exit_result
         return self.standard_tab(direction)
@@ -855,36 +883,52 @@ class RouterNavigation:
             try:
                 caret = self.buffer.makeTextInfo(focus)
                 caret.collapse()
-                if self.tab_to_menu(direction, caret):
+                if self.tab_to_virtual_control(direction, caret):
                     return
             except (COMError, AttributeError, LookupError):
                 pass
         gesture.send()
 
-    def tab_to_menu(self, direction, caret):
+    def is_virtual_tab_control(self, field):
+        style = VIRTUAL_TAB_CLASSES.get(self.path)
+        return (
+            style is not None
+            and field.get("_asusRouterType") == "button"
+            and style in field.get(CLASS, "").split()
+            and (self.path != "/AiMesh.asp" or field.get(ID) in AIMESH_CATEGORIES)
+        )
+
+    def tab_to_virtual_control(self, direction, caret):
         if not self.is_attached:
             return False
         current = caret.copy()
         current.expand(textInfos.UNIT_CHARACTER)
         native = self.next_native_tab(direction, caret)
-        for item in self._router_items("link", direction, caret):
+        candidates = self._router_items("link", direction, caret)
+        style = VIRTUAL_TAB_CLASSES.get(self.path)
+        if style is not None:
+            controls = self.buffer._iterNodesByAttribs(
+                {CLASS: [VBufStorage_findMatch_word(style)]}, direction, caret, "button",
+            )
+            candidates = browseMode.mergeQuickNavItemIterators((candidates, controls), direction)
+        for item in candidates:
             if native is not None and not (item < native if direction == "next" else native < item):
                 break
             if item.textInfo.isOverlapping(current):
                 continue
             try:
                 field = item.textInfo._getControlFieldAttribs(*item.vbufFieldIdentifier)
-                if not is_menu_entry(field) or State.UNAVAILABLE in field["states"]:
+                if State.UNAVAILABLE in field["states"]:
                     continue
-                inside_menu = any(
+                is_virtual_control = self.is_virtual_tab_control(field) or (is_menu_entry(field) and any(
                     isinstance(part, textInfos.FieldCommand)
                     and part.command == "controlStart"
                     and part.field.get(ID) in MENU_LANDMARK_IDS
                     for part in item.textInfo.getTextWithFields()
-                )
+                ))
             except (COMError, LookupError):
                 continue
-            if inside_menu:
+            if is_virtual_control:
                 item.moveTo()
                 item.report()
                 return True
@@ -914,16 +958,17 @@ class RouterNavigation:
             pass
         return False
 
-    def tab_out_of_menu(self, direction, caret):
+    def tab_out_of_virtual_control(self, direction, caret):
         point = caret.copy()
         point.expand(textInfos.UNIT_CHARACTER)
         fields = [
             part.field for part in point.getTextWithFields()
             if isinstance(part, textInfos.FieldCommand) and part.command == "controlStart"
         ]
-        if not any(is_menu_entry(field) for field in fields):
-            return None
-        if not any(field.get(ID) in MENU_LANDMARK_IDS for field in fields):
+        in_menu = any(is_menu_entry(field) for field in fields) and any(
+            field.get(ID) in MENU_LANDMARK_IDS for field in fields
+        )
+        if not in_menu and not any(self.is_virtual_tab_control(field) for field in fields):
             return None
         focus = api.getFocusObject()
         try:
