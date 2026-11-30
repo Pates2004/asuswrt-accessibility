@@ -13,8 +13,8 @@ Dodatek NVDA ułatwiający obsługę panelu [ASUSWRT](https://www.asus.com/conte
 ## Ustawienia i własny skrót
 
 - Wejdź w menu NVDA → **Preferencje → Ustawienia → ASUSWRT Accessibility**.
-- Jeśli router ma inny adres, wpisz go w polu **Adres routera** i zatwierdź przez **OK** lub **Zastosuj**. Przykładowy adres HTTPS z niestandardowym portem to `https://192.168.50.1:8443/`.
-- Przycisk **Otwórz panel ASUS** korzysta z adresu w polu i wybranej przeglądarki. Możesz wybrać też domyślną przeglądarkę systemu.
+- W polu **Adresy routera** wpisuj po jednym adresie w wierszu, bez `http://` i `https://`. Domyślne wpisy to `192.168.50.1` i `asusrouter.com`. Możesz dopisać port, np. `router.home:8443`.
+- Zaznaczone pole **Uwzględniaj HTTP i HTTPS** pozwala używać obu protokołów. Odznacz je, aby dodatek działał tylko przez HTTPS. Dodatek wykrywa panel w przeglądarkach ze zgodnym trybem przeglądania NVDA. **Otwórz panel ASUS** używa pierwszego adresu i domyślnej przeglądarki Windows.
 - **Nazwy linków w menu** pozwalają używać nazw z dodatku, nazw z ASUSWRT albo obu, gdy się różnią. Jeśli dodatek nie ma własnej nazwy, NVDA czyta nazwę panelu.
 - Własną kombinację przypiszesz w **Preferencje → Zdarzenia wejścia → ASUSWRT Accessibility → Otwiera ustawienia ASUSWRT Accessibility**. Zaznacz polecenie, wybierz **Dodaj**, naciśnij kombinację, a potem zapisz zmiany. Polecenie początkowo nie ma przypisanego skrótu.
 
@@ -34,6 +34,8 @@ W trybie przeglądania NVDA:
 `Tab` i `Shift+Tab` uwzględniają pozycje menu i zakładek ASUSWRT. Kiedy pozycja nie obsługuje fizycznego fokusu, NVDA przechodzi do niej w trybie przeglądania. Na logowaniu `Tab` prowadzi z ostatniego pola do **Zaloguj się**, a `Enter` wysyła formularz. Dwie techniczne ramki na początku logowania są odczytywane zgodnie z ustawieniami NVDA.
 
 W Szybkiej konfiguracji Internetu użyj `Tab` i `Shift+Tab`, aby przechodzić po polach oraz przyciskach kreatora, w tym „Poprzedni” i „Następny”. Wciśnij `Enter`, aby użyć przycisku. Dodatek nazywa pola administratora i sieci Wi-Fi, także przy rozdzieleniu pasm, oraz odczytuje komunikaty walidacji. Ustawienia Aura RGB są na pulpicie. Diody systemowe mają osobny przełącznik w **AiMesh → Ustawienia systemowe**.
+
+Ręczne włączenie trybu fokusu klawiszami `NVDA+Spacja` zatrzymuje Tab, Shift+Tab i strzałki w panelu routera. Naciśnij tę samą kombinację, aby wrócić do nawigacji.
 
 Na pulpicie, w monitorze przepustowości, analizatorze ruchu i monitorze ruchu w czasie rzeczywistym użyj `B`, aby znaleźć przycisk z pomiarami. `Enter` otwiera listę z aktualnie dostępnymi wartościami. Na pulpicie lista obejmuje też próbki wysyłania i pobierania z czasem pomiaru, kiedy wykres udostępnia tabelę danych. W monitorze ruchu w czasie rzeczywistym lista zawiera oznaczenia skali wykresu. Czytaj kolejne pomiary strzałkami i zamknij listę klawiszem `Esc`.
 

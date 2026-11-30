@@ -11,8 +11,8 @@
   <ol>
     <li>Install the add-on in NVDA and restart NVDA.</li>
     <li>Open the router page in your browser. Refresh the tab if it is already open.</li>
-    <li>For a different address, open the NVDA menu and go to Preferences, Settings, ASUSWRT Accessibility. Enter it under Router address. For HTTPS, include <code>https://</code> and the port if it is different from 443. Select Apply or OK.</li>
-    <li>Open ASUS router interface uses the entered address and the selected browser. Cancel discards changes since the last time you applied the settings.</li>
+    <li>In NVDA, open Preferences, Settings, and ASUSWRT Accessibility. Enter one address per line under Router addresses, omitting <code>http://</code> and <code>https://</code>. You can specify a port, for example <code>router.home:8443</code>.</li>
+    <li>Include HTTP and HTTPS is checked by default. Clear it to use HTTPS only. Open ASUS router interface uses the first address and the Windows default browser. Select Apply or OK to save your settings.</li>
   </ol>
   <p>To assign your own shortcut, open the NVDA menu and go to Preferences, Input Gestures. In the ASUSWRT Accessibility category, select Opens ASUSWRT Accessibility settings, choose Add, and press the key combination you want to use.</p>
   <p>The add-on selects English or Polish based on NVDA's language. Messages and labels supplied directly by the router follow the ASUSWRT language.</p>
@@ -24,6 +24,7 @@
     <li>Move through menu items and tabs with <kbd>Tab</kbd>, <kbd>Shift+Tab</kbd>, or <kbd>K</kbd> in browse mode. Press <kbd>Enter</kbd> to open an item. NVDA switches to browse mode to reach menu items that cannot receive browser focus.</li>
     <li>On the login screen, use <kbd>Tab</kbd> to reach Log in and <kbd>Enter</kbd> to submit the form. Tab also includes the optional verification code field when it is shown.</li>
     <li>In Quick Internet Setup, use <kbd>Tab</kbd> and <kbd>Shift+Tab</kbd> to move through the fields and buttons, including Previous and Next. Press <kbd>Enter</kbd> to use a button. NVDA announces the fields for each Wi-Fi band and can report the router's validation message when a form has an error.</li>
+    <li>When you manually enable focus mode with <kbd>NVDA+Space</kbd>, Tab, Shift+Tab, and the arrow keys stay on the current control. Press the shortcut again to resume navigation.</li>
   </ul>
   <p>The Menu link names setting lets you choose the add-on name, the ASUSWRT caption, or both when they differ. NVDA uses its usual speech order for each navigation command.</p>
 

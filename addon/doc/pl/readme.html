@@ -11,8 +11,8 @@
   <ol>
     <li>Zainstaluj plik dodatku w NVDA i uruchom ponownie NVDA.</li>
     <li>Otwórz stronę routera w przeglądarce. Jeżeli karta była już otwarta, odśwież ją.</li>
-    <li>Jeśli router ma inny adres, przejdź w NVDA do „Preferencje”, „Ustawienia”, „ASUSWRT Accessibility”. Wpisz go w polu „Adres routera”. Dla HTTPS podaj pełny adres z <code>https://</code> i port, jeśli używasz portu innego niż 443. Zatwierdź przez „Zastosuj” lub „OK”.</li>
-    <li>Przycisk „Otwórz panel ASUS” używa podanego adresu i wybranej przeglądarki. „Anuluj” odrzuca zmiany w ustawieniach od ostatniego zatwierdzenia.</li>
+    <li>W „Preferencjach” NVDA otwórz „Ustawienia”, a potem „ASUSWRT Accessibility”. Wpisz po jednym adresie w wierszu pola „Adresy routera”, bez <code>http://</code> i <code>https://</code>. Możesz dopisać port, np. <code>router.home:8443</code>.</li>
+    <li>„Uwzględniaj HTTP i HTTPS” jest zaznaczone domyślnie. Odznacz to pole, aby używać tylko HTTPS. „Otwórz panel ASUS” używa pierwszego adresu i domyślnej przeglądarki Windows. Zatwierdź ustawienia przez „Zastosuj” lub „OK”.</li>
   </ol>
   <p>Aby przypisać własny skrót, otwórz w NVDA „Preferencje”, „Zdarzenia wejścia”. W kategorii „ASUSWRT Accessibility” zaznacz „Otwiera ustawienia ASUSWRT Accessibility”, wybierz „Dodaj” i naciśnij kombinację, której chcesz używać.</p>
   <p>Dodatek wybiera polski albo angielski na podstawie języka NVDA. Komunikaty i etykiety, które pochodzą bezpośrednio z panelu, są odczytywane w języku ASUSWRT.</p>
@@ -24,6 +24,7 @@
     <li>Po menu i zakładkach przechodź klawiszami <kbd>Tab</kbd> i <kbd>Shift+Tab</kbd> lub klawiszem <kbd>K</kbd> w trybie przeglądania. <kbd>Enter</kbd> otwiera pozycję. Jeśli pozycja nie przyjmuje fizycznego fokusu, NVDA przechodzi do niej w trybie przeglądania.</li>
     <li>Na ekranie logowania użyj <kbd>Tab</kbd>, aby dojść z formularza do przycisku „Zaloguj się”, a potem <kbd>Enter</kbd>, aby wysłać formularz. Gdy router wyświetla dodatkowe pole kodu, Tab uwzględnia również to pole.</li>
     <li>W Szybkiej konfiguracji Internetu <kbd>Tab</kbd> i <kbd>Shift+Tab</kbd> przechodzą przez pola oraz przyciski, w tym „Poprzedni” i „Następny”. Użyj <kbd>Enter</kbd>, aby nacisnąć przycisk. NVDA odczytuje nazwy pól osobnych pasm Wi-Fi i może zgłosić komunikat walidacji, gdy panel zatrzyma się na błędzie.</li>
+    <li>Po ręcznym włączeniu trybu fokusu przez <kbd>NVDA+Spacja</kbd> klawisze Tab, Shift+Tab i strzałki zatrzymują się na bieżącej kontrolce. Powtórz skrót, aby wrócić do nawigacji.</li>
   </ul>
   <p>W ustawieniach dodatku „Nazwy linków w menu” pozwalają wybrać nazwę z dodatku, napis z ASUSWRT lub obie nazwy, gdy są różne. NVDA stosuje swoją zwykłą kolejność odczytu dla każdego polecenia nawigacji.</p>
 

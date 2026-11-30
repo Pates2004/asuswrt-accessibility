@@ -9,14 +9,14 @@ import api
 import browseMode
 import config
 from comtypes import COMError
-from controlTypes import Role, State
+from controlTypes import OutputReason, Role, State
 from logHandler import log
 from NVDAObjects.IAccessible import IAccessible
 import textInfos
 from virtualBuffers import VBufStorage_findMatch_notEmpty, VBufStorage_findMatch_word
 from virtualBuffers.gecko_ia2 import Gecko_ia2
 
-from .address import is_router_document
+from .address import configured_addresses, is_router_document
 from .charts import CHARTS, chart_anchor_title, show_chart
 from .vpn_state import VPN_SERVER_PATH, VPN_SWITCH_CLASS, visible_switch_state
 
@@ -36,10 +36,10 @@ HEADING_LEVELS = {
     "formfonttitle": 1, "login-title-desc": 1, "pageTitle": 1, "titleMain": 1,
     "menu_Split": 2, "rog-title": 2, "formfontsubtitle": 2, "profile_setting_title": 2,
 }
-HEADING_IDS = {"welcomeTitle": 1}
+HEADING_IDS = {"welcomeTitle": 1, "chpass_title": 2}
 LANDMARKS = {
     "mainMenu": ("navigation", _("Router menu")),
-    "tabMenu": ("navigation", _("Settings tabs")),
+    "tabMenu": ("navigation", _("Settings")),
     "FormTitle": ("main", None),
 }
 LINK_NAMES = {
@@ -71,6 +71,10 @@ ACTION_NAMES = {
     "radio_VTS_enable": _("Port forwarding"),
     "radio_IG_enable": "Instant Guard",
     "switch_webs_update_enable": _("Automatic firmware updates"),
+    "pull_arrow": _("Choose an Internet service"),
+    "cmdBtn": _("Run network diagnostics"),
+    "boost_aura": _("Select Aura RGB for the Boost button"),
+    "reCaptcha": _("Refresh CAPTCHA image"),
 }
 FIELD_NAMES = {
     "login_username": _("Username"),
@@ -116,6 +120,11 @@ FIELD_NAMES = {
     "http_username": _("Router administrator username"),
     "http_passwd": _("Router administrator password"),
     "http_passwd_confirm": _("Confirm the administrator password"),
+    "http_passwd_cur": _("Current router administrator password"),
+    "http_passwd_new": _("New router administrator password"),
+    "http_passwd_re": _("Confirm the new administrator password"),
+    "http_username_new": _("New router administrator username"),
+    "https_redirect_hint": _("Do not show this message again"),
     "wireless_ssid_0": _("Main Wi-Fi network name"),
     "wireless_key_0": _("Main Wi-Fi password"),
     "wireless_ssid_1": _("5 GHz Wi-Fi network name"),
@@ -160,10 +169,22 @@ GENERIC_ACTION_ROLES = frozenset((
 ))
 CONTAINER_TAGS = frozenset(("html", "body", "main", "nav", "form", "table", "tbody", "tr"))
 FIELD_TITLE_CLASSES = frozenset(("inputTitle", "inputTitleContainer", "inputLabel"))
-LIVE_STATE_CLASSES = frozenset(("switch", "icon_switch", "scheme_bg", "secureInput", "clientIcon"))
-DIALOG_NAMES = {"http_desc_component": _("HTTP access"), "popup_https_desc": _("HTTPS access")}
+LIVE_STATE_CLASSES = frozenset(("switch", "icon_switch", "scheme_bg", "secureInput", "clientIcon",
+                                "icon_eye", "icon_eye_close", "icon_eye_open", "subtab_item"))
+PASSWORD_DIALOG = "chpass_div"
+HTTPS_DIALOGS = frozenset(("http_desc_component", "popup_https_desc"))
+DIALOG_NAMES = {
+    "http_desc_component": _("HTTP access"),
+    "popup_https_desc": _("HTTPS access"),
+    PASSWORD_DIALOG: _("Change router login details"),
+}
 QIS_PATH = "/QIS_wizard.htm"
 LOGIN_PATH = "/Main_Login.asp"
+ACTIVE_DIALOGS = {
+    QIS_PATH: ("popup_https_desc", "http_desc_component"),
+    LOGIN_PATH: ("popup_https_desc", "http_desc_component"),
+    "/Advanced_System_Content.asp": (PASSWORD_DIALOG,),
+}
 WIRELESS_PROFESSIONAL_PATH = "/Advanced_WAdvanced_Content.asp"
 POWER_SLIDER_CLASS = "ui-slider-handle"
 QIS_SUBMIT_CLASSES = frozenset(("desktop_applyBtn", "mobile_applyBtn", "mobileApply"))
@@ -173,6 +194,12 @@ CLASS_NAMES = {
     "icon-export-file": _("Export data"), "dt-input": _("Search the table"), "icon_help": _("Help for this section"),
     "icon_th_help": _("Help for this section"),
     "vpnc_help_icon": _("VPN help"),
+    "icon_eye_close": _("Show password"),
+    "icon_eye_open": _("Hide password"),
+}
+HTTP_CONTROLS = {
+    "https_desc_link": _("Continue with HTTPS"),
+    "access_http_link": _("Continue with HTTP"),
 }
 PAGE_CLASS_NAMES = {
     "/AiMesh.asp": {
@@ -185,7 +212,19 @@ PAGE_CLASS_NAMES = {
     "/AdaptiveQoS_Bandwidth_Monitor.asp": {"clientIcon": _("Applications for this device")},
     "/MLO.asp": {"icon_switch": _("Multi-Link Operation (MLO)")},
     "/TrafficAnalyzer_Statistic.asp": {"clean_log": _("Clear traffic statistics")},
-    QIS_PATH: {"icon_eye_close": _("Show password"), "icon_eye_open": _("Hide password")},
+    "/Advanced_LAN_Content.asp": {"icon_help": _("Help with the LAN IP address")},
+    "/Advanced_WAN_Content.asp": {"icon_help": _("Help with the Internet connection")},
+    "/Main_Analysis_Content.asp": {"icon_help": _("Help with network analysis")},
+    "/SDN.asp": {"qrcode_btn": _("Show Wi-Fi QR code"), "del_btn": _("Delete network profile")},
+    QIS_PATH: HTTP_CONTROLS,
+    LOGIN_PATH: HTTP_CONTROLS,
+}
+SDN_FIELD_NAMES = {
+    "sdn_name": _("Wi-Fi network name (SSID)"),
+    "sdn_pwd": _("Wi-Fi network password"),
+    "wifi7_11be": _("Wi-Fi 7 mode"),
+    "mlo_enabled": _("Multi-Link Operation (MLO)"),
+    "schedule": _("Wi-Fi scheduling"),
 }
 AIMESH_CATEGORIES = {
     "client": _("AiMesh clients"),
@@ -194,15 +233,26 @@ AIMESH_CATEGORIES = {
 }
 VIRTUAL_TAB_CLASSES = {
     QIS_PATH: ("desktop_abortBtn", "mobile_abortBtn", "mobileAbort", *sorted(QIS_SUBMIT_CLASSES), "secureInput",
-               "defpass_guideline_title_container"),
+               "defpass_guideline_title_container", *HTTP_CONTROLS),
+    LOGIN_PATH: tuple(HTTP_CONTROLS),
     VPN_SERVER_PATH: (VPN_SWITCH_CLASS,),
     "/AiMesh.asp": ("category_bg",),
     "/AdaptiveQoS_Bandwidth_Monitor.asp": ("qos_tab", "clientIcon"),
     "/Advanced_VPNClient_Content.asp": ("svr_list_add_icon",),
-    "/SDN.asp": ("profile_item_container",),
+    "/SDN.asp": ("profile_item_container", "item_text_container", "subtab_item", "title_cntr", "icon_switch",
+                 "checkbox_option", "switch_text_item", "custom_select_container", "icon_eye", "qrcode_btn",
+                 "btn_container", "del_btn"),
+    "/GameDashboard.asp": ("gameImage", "switch", "scheme_bg", "schedule"),
+    "/light_effect/light_effect.html": ("switch", "scheme_bg", "schedule"),
+    "/Advanced_System_Content.asp": ("icon_eye_close", "icon_eye_open"),
 }
 VIRTUAL_TAB_IDS = {
     QIS_PATH: ("welcome_button",),
+    LOGIN_PATH: ("reCaptcha",),
+    "/Main_Analysis_Content.asp": ("pull_arrow",),
+    "/Advanced_System_Content.asp": ("show_pass_1",),
+    "/GameDashboard.asp": ("hue_bar", "default_set", "boundary_left", "boundary_right", "boost_aura"),
+    "/light_effect/light_effect.html": ("hue_bar", "default_set", "boundary_left", "boundary_right"),
     VPN_SERVER_PATH: ("vpns_clientlist_add",),
     "/adGuard_DNS.asp": ("adguard_enable",),
     "/AiProtection_HomeProtection.asp": ("ark_mals_switch", "ark_adblock_switch", "ark_tracker_switch"),
@@ -235,10 +285,16 @@ for band_id, band_name in (("2g1", _("2.4 GHz")), ("5g1", "5 GHz")):
         f"{band_id}_extension_channel": _("{band_name} — extension channel").format(band_name=band_name),
     })
 FIELD_NAMES.update({
-    "2g1_acs_ch13": _("2.4 GHz — include channel 13"),
+    "2g1_acs_ch13": _("2.4 GHz — allow automatic selection of channels 12 and 13"),
     "5g1_acs_dfs": _("5 GHz — include DFS channels"),
     "5g1_bw160_enable": _("5 GHz — enable 160 MHz channel width"),
 })
+WIFI_CHANNEL_FIELDS = {
+    "2g1_acs_ch13": "Auto select channel including channel 12, 13",
+}
+HELP_CLASSES = ("icon_help", "help_icon", "icon_th_help", "faq_info_icon")
+ASUS_TITLE = re.compile(r"\bASUS(?:WRT)?\b", re.IGNORECASE)
+ASUS_PAGE_IDS = ("modelName_top", "login_username", "welcomeTitle", "https_redirect_component")
 
 
 def document_url(document):
@@ -261,6 +317,8 @@ def text_label(obj):
 
 
 def known_field_label(path, element_id, style, role):
+    if path == "/SDN.asp" and element_id in SDN_FIELD_NAMES:
+        return SDN_FIELD_NAMES[element_id]
     if element_id in FIELD_NAMES:
         return FIELD_NAMES[element_id]
     if role == Role.EDITABLETEXT and "textarea_ssh_table" in style:
@@ -270,6 +328,18 @@ def known_field_label(path, element_id, style, role):
     if not element_id and not style and role == Role.CHECKBOX and path == "/Advanced_Feedback.asp":
         return _("Agree to the ASUS privacy terms")
     return None
+
+
+def known_action_label(path, element_id, style):
+    if path == "/SDN.asp":
+        if element_id in SDN_FIELD_NAMES:
+            return SDN_FIELD_NAMES[element_id]
+        if "icon_eye" in style:
+            return _("Hide password") if "open" in style else _("Show password")
+    page_names = PAGE_CLASS_NAMES.get(path, {})
+    return (ACTION_NAMES.get(element_id)
+            or next((page_names[name] for name in style if name in page_names), "")
+            or next((CLASS_NAMES[name] for name in style if name in CLASS_NAMES), ""))
 
 
 def contextual_label_scope(path, element_id, role, style):
@@ -357,64 +427,107 @@ def table_label(cell):
     return ""
 
 
+def router_document_path(obj, addresses, include_http):
+    path = None
+    for parent in islice(parents(obj.parent), 24):
+        if parent.role == Role.DOCUMENT:
+            url = document_url(parent)
+            if not is_router_document(url, addresses, include_http):
+                return None
+            if path is None:
+                path = urlsplit(url).path
+            if ASUS_TITLE.search(parent.name or ""):
+                return "/SDN.asp" if path == "/SDN/sdn.html" else path
+    return None
+
+
+def active_overlay_path(obj):
+    settings = config.conf[SETTINGS]
+    return router_document_path(obj, configured_addresses(settings), settings["includeHttp"])
+
+
 class LoginButton(IAccessible):
     def _get_name(self):
-        return ACTION_NAMES["button"]
+        return ACTION_NAMES["button"] if active_overlay_path(self) == LOGIN_PATH else super()._get_name()
 
     def _get_role(self):
-        return Role.BUTTON
+        return Role.BUTTON if active_overlay_path(self) == LOGIN_PATH else super()._get_role()
 
     def _get_states(self):
-        return super()._get_states() - {State.CLICKABLE}
+        states = super()._get_states()
+        return states - {State.CLICKABLE} if active_overlay_path(self) == LOGIN_PATH else states
 
 
-class QisFormField(IAccessible):
+class RouterNamedControl(IAccessible):
     def _get_name(self):
-        return FIELD_NAMES.get(self.IA2Attributes.get("id")) or super()._get_name()
+        try:
+            path = active_overlay_path(self)
+            if path:
+                attributes = self.IA2Attributes
+                identifier = attributes.get("id")
+                styles = attributes.get("class", "").split()
+                if self.role in FIELD_ROLES:
+                    label = known_field_label(path, identifier, styles, self.role)
+                else:
+                    label = known_action_label(path, identifier, styles)
+                if label:
+                    return label
+        except (COMError, AttributeError, LookupError):
+            pass
+        return super()._get_name()
+
+
+class QisFormField(RouterNamedControl):
+    pass
 
 
 class TransmitPowerSlider(IAccessible):
     def _get_name(self):
-        return _("Wi-Fi transmit power")
+        if active_overlay_path(self) == WIRELESS_PROFESSIONAL_PATH:
+            return _("Wi-Fi transmit power")
+        return super()._get_name()
 
     def _get_role(self):
-        return Role.SLIDER
+        if active_overlay_path(self) == WIRELESS_PROFESSIONAL_PATH:
+            return Role.SLIDER
+        return super()._get_role()
 
     def _get_value(self):
         try:
-            for parent in islice(parents(self.parent), 4):
-                for child in islice(parent.children, 16):
-                    if getattr(child, "IA2Attributes", {}).get("id") == "tx_power_desc":
-                        return text_label(child) or super()._get_value()
+            if active_overlay_path(self) == WIRELESS_PROFESSIONAL_PATH:
+                for parent in islice(parents(self.parent), 4):
+                    for child in islice(parent.children, 16):
+                        if getattr(child, "IA2Attributes", {}).get("id") == "tx_power_desc":
+                            return text_label(child) or super()._get_value()
         except (COMError, AttributeError, LookupError):
             pass
         return super()._get_value()
 
 
-def router_overlay_class(obj, configured_address):
-    if not isinstance(obj, IAccessible) or obj.appModule.appName not in ("chrome", "firefox", "msedge"):
+def router_overlay_class(obj, addresses, include_http=True):
+    if not isinstance(obj, IAccessible):
         return None
     try:
         attributes = obj.IA2Attributes
         element_id = attributes.get("id")
-        login = element_id == "button" and "login-btn-bg" in attributes.get("class", "").split()
-        qis_field = element_id in FIELD_NAMES and obj.role in FIELD_ROLES
-        power_slider = POWER_SLIDER_CLASS in attributes.get("class", "").split()
-        if not login and not qis_field and not power_slider:
+        styles = attributes.get("class", "").split()
+        login = element_id == "button" and "login-btn-bg" in styles
+        named_field = (element_id in FIELD_NAMES or element_id in SDN_FIELD_NAMES) and obj.role in FIELD_ROLES
+        named_action = obj.role in (Role.BUTTON, Role.TAB, Role.SWITCH, Role.TOGGLEBUTTON) and (
+            element_id in ACTION_NAMES or any(key in CLASS_NAMES or key == "icon_eye" for key in styles)
+        )
+        power_slider = POWER_SLIDER_CLASS in styles
+        if not (login or named_field or named_action or power_slider):
             return None
-        for parent in islice(parents(obj.parent), 12):
-            if parent.role == Role.DOCUMENT:
-                url = document_url(parent)
-                if not is_router_document(url, configured_address):
-                    return None
-                path = urlsplit(url).path
-                if login and path == LOGIN_PATH:
-                    return LoginButton
-                if qis_field and path == QIS_PATH:
-                    return QisFormField
-                if power_slider and path == WIRELESS_PROFESSIONAL_PATH:
-                    return TransmitPowerSlider
-                return None
+        path = router_document_path(obj, addresses, include_http)
+        if login and path == LOGIN_PATH:
+            return LoginButton
+        if named_field and path == QIS_PATH:
+            return QisFormField
+        if power_slider and path == WIRELESS_PROFESSIONAL_PATH:
+            return TransmitPowerSlider
+        if path and (named_field or named_action):
+            return RouterNamedControl
     except (COMError, AttributeError, LookupError, ValueError):
         return None
     return None
@@ -573,20 +686,36 @@ class RouterTextInfo:
                         parts[index] = ""
         if controller.path == "/GameDashboard.asp":
             hide_repeated_game_thumbnails(parts)
+        if controller.path == "/Advanced_Wireless_Content.asp":
+            for identifier, caption in WIFI_CHANNEL_FIELDS.items():
+                indexes = [index for index, part in enumerate(parts) if isinstance(part, str) and caption in part]
+                if indexes:
+                    for index in indexes:
+                        parts[index] = parts[index].replace(caption, FIELD_NAMES[identifier])
+                    for part in parts:
+                        if (isinstance(part, textInfos.FieldCommand) and part.command == "controlStart"
+                                and part.field.get(ID) == identifier):
+                            part.field.pop("name", None)
         return parts
 
     def _action_context(self, attrs, style):
         controller = self.obj.asus_router_navigation
-        page_classes = PAGE_CLASS_NAMES.get(controller.path, {})
         scope = contextual_label_scope(controller.path, attrs.get(ID), attrs["role"], style)
         if scope:
             name = controller.label_in_scope(scope, attrs.get("uniqueID"))
             if name:
                 return name
-        for key in style:
-            name = page_classes.get(key) or CLASS_NAMES.get(key)
-            if name:
-                return name
+        name = known_action_label(controller.path, attrs.get(ID), style)
+        if name:
+            return name
+        if controller.path == "/SDN.asp" and "icon_switch" in style:
+            if controller.field_inside(attrs, {"profile_list_content"}):
+                return _("Network profile status")
+        if "schedule" in style and controller.path in ("/GameDashboard.asp", "/light_effect/light_effect.html"):
+            if controller.field_inside(attrs, {"ledg_scheme_switch"}):
+                return _("Aura RGB schedule")
+            if controller.field_inside(attrs, {"ledg_night_mode_switch"}):
+                return _("Aura RGB night mode schedule")
         if "switch" not in style:
             return ""
         from .aura import AURA_SWITCHES
@@ -615,6 +744,17 @@ class RouterTextInfo:
             return attrs
         element_id = attrs.get(ID, "")
         style = attrs.get(CLASS, "").split()
+        role = attrs["role"]
+        if (role == Role.LABEL and controller.path in (QIS_PATH, LOGIN_PATH)
+                and controller.field_inside(attrs, HTTPS_DIALOGS)):
+            attrs["states"].discard(State.CLICKABLE)
+            attrs.pop(CLICK, None)
+        if (controller.path in ("/GameDashboard.asp", "/light_effect/light_effect.html")
+                and "text" in style and controller.field_inside(attrs, {"ledg_scheme_switch"})):
+            attrs["states"].discard(State.CLICKABLE)
+            attrs.pop(CLICK, None)
+            attrs.update(role=Role.HEADING, level="2", _asusRouterType="heading")
+            return attrs
         if controller.path == WIRELESS_PROFESSIONAL_PATH and POWER_SLIDER_CLASS in style:
             attrs["role"] = Role.SLIDER
             attrs["name"] = _("Wi-Fi transmit power")
@@ -629,7 +769,12 @@ class RouterTextInfo:
             if live_classes:
                 style = live_classes.split()
         action = synthetic_action(attrs, self.obj.router_is_login)
-        role = attrs["role"]
+        if action and controller.path == "/GameDashboard.asp" and not element_id and controller.field_inside(
+            attrs, {"area_chart"},
+        ):
+            action = None
+            attrs["states"].discard(State.CLICKABLE)
+            attrs.pop(CLICK, None)
         if (role in GENERIC_ACTION_ROLES or role == Role.TABLECELL) and CLICK not in attrs:
             chart_title = chart_anchor_title(controller.path, element_id, controller.item_for_identifier)
             if chart_title:
@@ -669,13 +814,17 @@ class RouterTextInfo:
             attrs["name"] = DIALOG_NAMES[element_id]
         elif role != Role.HEADING:
             level = HEADING_IDS.get(element_id) or next((HEADING_LEVELS[value] for value in style if value in HEADING_LEVELS), None)
+            if controller.path == "/SDN.asp" and "title_text" in style and controller.field_inside(
+                attrs, {"profile_list_content"},
+            ):
+                level = 2
             if level is not None:
                 attrs["role"] = Role.HEADING
                 attrs["level"] = str(level)
                 attrs["_asusRouterType"] = "heading"
         if role in FIELD_ROLES:
             known = known_field_label(controller.path, element_id, style, role)
-            if controller.path == QIS_PATH and known:
+            if known and (controller.path in (QIS_PATH, "/SDN.asp") or element_id in WIFI_CHANNEL_FIELDS):
                 attrs["name"] = known
             elif not (attrs.get("name") or "").strip():
                 scope = contextual_label_scope(controller.path, element_id, role, style)
@@ -685,8 +834,14 @@ class RouterTextInfo:
                     attrs["name"] = label
         if role in (Role.BUTTON, Role.SWITCH, Role.TAB, Role.TOGGLEBUTTON, Role.TREEVIEW) and not attrs.get("name"):
             label = ACTION_NAMES.get(element_id) or FIELD_NAMES.get(element_id) or self._action_context(attrs, style)
+            if not label and role == Role.BUTTON and attrs.get(TAG) == "input":
+                label = attrs.get("IAccessible::value", "")
             if label:
                 attrs["name"] = label
+        if controller.path == "/SDN.asp" and "subtab_item" in style and action == "button":
+            attrs["role"] = Role.TAB
+            if "selected" in style:
+                attrs["states"].add(State.SELECTED)
         if controller.path == "/AiMesh.asp" and "category_bg" in style and action == "button":
             label = AIMESH_CATEGORIES.get(element_id)
             if label:
@@ -724,10 +879,12 @@ class RouterTextInfo:
 
 
 class RouterNavigation:
-    def __init__(self, buffer, configured_address):
+    def __init__(self, buffer, scope):
         self.buffer = buffer
-        self.configured_address = configured_address
+        self.scope = scope
         self.path = urlsplit(buffer.documentConstantIdentifier).path
+        if self.path == "/SDN/sdn.html":
+            self.path = "/SDN.asp"
         self.standard_text_info = buffer.TextInfo
         self.standard_nodes = buffer._iterNodesByType
         self.standard_activate = buffer._activatePosition
@@ -772,6 +929,14 @@ class RouterNavigation:
             )
         except (COMError, AttributeError, LookupError, TypeError, ValueError):
             return None
+
+    def field_inside(self, attrs, identifiers):
+        try:
+            obj = self.object_for_field(attrs)
+            return any(getattr(parent, "IA2Attributes", {}).get("id") in identifiers
+                       for parent in islice(parents(getattr(obj, "parent", None)), 12))
+        except (AttributeError, COMError, LookupError):
+            return False
 
     def item_for_identifier(self, identifier):
         return next(self.buffer._iterNodesByAttribs({ID: [identifier]}, "next", None, "field"), None)
@@ -830,13 +995,20 @@ class RouterNavigation:
             # A matching container would consume the offset shared with its first link.
             attrs = [{CLICK: [VBufStorage_findMatch_notEmpty]}, {ID: list(LINK_NAMES)}]
         elif node_type in ("button", "formField"):
-            attrs = [{ID: [VBufStorage_findMatch_notEmpty]}, {CLICK: [VBufStorage_findMatch_notEmpty]}]
+            identifiers = list(ACTION_NAMES)
+            if self.path in CHARTS:
+                identifiers.extend(CHARTS[self.path][0])
+            attrs = [{ID: identifiers}, {CLICK: [VBufStorage_findMatch_notEmpty]}]
             if node_type == "formField" and self.path == WIRELESS_PROFESSIONAL_PATH:
                 attrs.append({CLASS: [VBufStorage_findMatch_word(POWER_SLIDER_CLASS)]})
         elif node_type == "landmark":
             attrs = {ID: list(LANDMARKS)}
         elif node_type == "heading" or node_type in ("heading1", "heading2"):
             attrs = [{CLASS: [VBufStorage_findMatch_word(value) for value in HEADING_LEVELS]}, {ID: list(HEADING_IDS)}]
+            if self.path == "/SDN.asp":
+                attrs[0][CLASS].append(VBufStorage_findMatch_word("title_text"))
+            elif self.path in ("/GameDashboard.asp", "/light_effect/light_effect.html"):
+                attrs[0][CLASS].append(VBufStorage_findMatch_word("text"))
         else:
             return
         for item in self.buffer._iterNodesByAttribs(attrs, direction, pos, node_type):
@@ -861,12 +1033,13 @@ class RouterNavigation:
     def tab_override(self, direction):
         if not self.is_attached:
             return self.standard_tab(direction)
-        if self.buffer.router_is_login:
-            if direction == "next" and self.tab_to_login_button():
-                return True
-        elif not self.buffer.passThrough:
+        if not self.buffer.passThrough:
             caret = self.buffer.makeTextInfo(textInfos.POSITION_CARET)
+            if self.tab_in_dialog(direction, caret):
+                return True
             if self.tab_to_virtual_control(direction, caret):
+                return True
+            if self.buffer.router_is_login and direction == "next" and self.tab_to_login_button():
                 return True
             if self.path != QIS_PATH:
                 exit_result = self.tab_out_of_virtual_control(direction, caret)
@@ -876,11 +1049,24 @@ class RouterNavigation:
 
     def alternative_tab_script(self, gesture, original):
         if self.is_attached and self.buffer.passThrough:
+            if getattr(self.buffer, "disableAutoPassThrough", False):
+                key = getattr(gesture, "mainKeyName", "")
+                modifiers = getattr(gesture, "modifierNames", ())
+                if (original in (self.buffer.script_tab, self.buffer.script_shiftTab)
+                        or (key in ("leftArrow", "rightArrow", "upArrow", "downArrow", "tab") and not modifiers)
+                        or (key == "tab" and set(modifiers) == {"shift"})):
+                    return self.keep_manual_focus
+                return self.standard_alternative_script(gesture, original)
             if original == self.buffer.script_tab:
-                return self.login_tab if self.buffer.router_is_login else self.menu_next_tab
-            if original == self.buffer.script_shiftTab and not self.buffer.router_is_login:
+                return self.menu_next_tab
+            if original == self.buffer.script_shiftTab:
                 return self.menu_previous_tab
         return self.standard_alternative_script(gesture, original)
+
+    def keep_manual_focus(self, gesture):
+        pass
+
+    keep_manual_focus.ignoreTreeInterceptorPassThrough = True
 
     def menu_next_tab(self, gesture):
         self.menu_tab_from_focus(gesture, "next")
@@ -898,27 +1084,83 @@ class RouterNavigation:
             try:
                 caret = self.buffer.makeTextInfo(focus)
                 caret.collapse()
+                if self.tab_in_dialog(direction, caret):
+                    return
                 if self.tab_to_virtual_control(direction, caret, include_menu=focus.role not in FIELD_ROLES):
                     return
             except (COMError, AttributeError, LookupError):
                 pass
+        if self.buffer.router_is_login and direction == "next" and self.tab_to_login_button():
+            return
         gesture.send()
+
+    def tab_in_dialog(self, direction, caret):
+        for identifier in ACTIVE_DIALOGS.get(self.path, ()):
+            dialog = self.item_for_identifier(identifier)
+            if dialog is None:
+                continue
+            try:
+                dialog_field = dialog.textInfo._getControlFieldAttribs(*dialog.vbufFieldIdentifier)
+                if dialog_field.get("isHidden") or State.INVISIBLE in dialog_field["states"]:
+                    continue
+                start = dialog.textInfo.copy()
+                start.collapse()
+                native = self.standard_nodes("focusable", "next", start)
+                actions = self.buffer._iterNodesByAttribs({CLICK: [VBufStorage_findMatch_notEmpty]}, "next", start, "button")
+                controls = {}
+                for item in browseMode.mergeQuickNavItemIterators((native, actions)):
+                    if item.textInfo.compareEndPoints(dialog.textInfo, "startToEnd") >= 0:
+                        break
+                    key = item.vbufFieldIdentifier
+                    field = item.textInfo._getControlFieldAttribs(*key)
+                    if field.get("isHidden") or field["states"].intersection({State.UNAVAILABLE, State.INVISIBLE}):
+                        continue
+                    if (field["role"] in FIELD_ROLES | {Role.BUTTON, Role.LINK}
+                            and (State.FOCUSABLE in field["states"] or field.get("_asusRouterType") == "button")):
+                        controls.setdefault(key, (item, State.FOCUSABLE in field["states"]))
+                if not controls:
+                    continue
+                candidates = list(controls.values())
+                if direction == "previous":
+                    candidates.reverse()
+                if caret.compareEndPoints(dialog.textInfo, "startToStart") < 0 or caret.compareEndPoints(
+                        dialog.textInfo, "startToEnd") >= 0:
+                    target, focusable = candidates[0]
+                else:
+                    target, focusable = next((
+                        (item, native) for item, native in candidates
+                        if item.textInfo.compareEndPoints(caret, "startToStart") * (1 if direction == "next" else -1) > 0
+                    ), candidates[0])
+                if focusable:
+                    self.focus_native_item(target)
+                else:
+                    target.moveTo()
+                    target.report()
+                return True
+            except (AttributeError, COMError, LookupError):
+                continue
+        return False
 
     def is_virtual_tab_control(self, field):
         if field.get("_asusRouterType") != "button":
             return False
         if field.get("_asusRouterChart") or field.get(ID) in VIRTUAL_TAB_IDS.get(self.path, ()):
             return True
+        styles = field.get(CLASS, "").split()
+        if self.path not in (QIS_PATH, LOGIN_PATH) and any(style in HELP_CLASSES for style in styles):
+            return True
         return (
-            any(style in VIRTUAL_TAB_CLASSES.get(self.path, ()) for style in field.get(CLASS, "").split())
+            any(style in VIRTUAL_TAB_CLASSES.get(self.path, ()) for style in styles)
             and (self.path != "/AiMesh.asp" or field.get(ID) in AIMESH_CATEGORIES)
         )
 
     def tab_to_virtual_control(self, direction, caret, include_menu=True):
         if not self.is_attached:
             return False
-        include_menu = include_menu and self.path != QIS_PATH
+        include_menu = include_menu and self.path not in (QIS_PATH, LOGIN_PATH)
         styles = VIRTUAL_TAB_CLASSES.get(self.path, ())
+        if self.path not in (QIS_PATH, LOGIN_PATH):
+            styles += HELP_CLASSES
         identifiers = VIRTUAL_TAB_IDS.get(self.path, ())
         if self.path in CHARTS:
             identifiers += CHARTS[self.path][0]
@@ -999,11 +1241,7 @@ class RouterNavigation:
         try:
             native = self.next_native_tab(direction, caret)
             if native is not None:
-                if native.obj == focus:
-                    native.moveTo()
-                    native.report()
-                else:
-                    native.obj.setFocus()
+                self.focus_native_item(native)
                 return True
             relative = self.buffer.makeTextInfo(focus).compareEndPoints(caret, "startToStart")
             if (relative < 0 and direction == "next") or (relative > 0 and direction == "previous"):
@@ -1014,6 +1252,20 @@ class RouterNavigation:
             return False
         except (AttributeError, COMError, LookupError):
             return None
+
+    def focus_native_item(self, item):
+        obj = item.obj
+        if obj != api.getFocusObject():
+            obj.setFocus()
+            return
+        # A virtual button can move the caret without moving the browser's focus.
+        caret = item.textInfo.copy()
+        caret.collapse()
+        self.buffer._set_selection(caret, reason=OutputReason.FOCUS)
+        if self.buffer.passThrough:
+            obj.event_gainFocus()
+        else:
+            item.report()
 
     def skip_transport_tab(self, direction):
         if not self.is_attached:
@@ -1029,12 +1281,6 @@ class RouterNavigation:
             from keyboardHandler import KeyboardInputGesture
 
             KeyboardInputGesture.fromName("tab" if direction == "next" else "shift+tab").send()
-
-    def login_tab(self, gesture):
-        if not self.tab_to_login_button():
-            gesture.send()
-
-    login_tab.ignoreTreeInterceptorPassThrough = True
 
     def tab_to_login_button(self):
         if not self.is_attached:
@@ -1123,21 +1369,29 @@ def router_text_info_class(base):
     return RouterTextInfoForBrowser
 
 
-def update_focused_document(obj, configured_address):
+def update_focused_document(obj, addresses, include_http=True):
     buffer = obj.treeInterceptor
     if not isinstance(buffer, Gecko_ia2):
         return
     controller = getattr(buffer, "asus_router_navigation", None)
-    if controller is None or controller.configured_address != configured_address:
-        if not is_router_document(buffer.documentConstantIdentifier, configured_address):
+    scope = (addresses, include_http)
+    if controller is None or controller.scope != scope:
+        if not is_router_document(buffer.documentConstantIdentifier, *scope):
             if controller is not None:
                 controller.detach()
             return
         if controller is None:
-            controller = buffer.asus_router_navigation = RouterNavigation(buffer, configured_address)
+            branded_title = ASUS_TITLE.search(buffer.rootNVDAObject.name or "")
+            if not branded_title and (
+                not buffer.isReady or next(buffer._iterNodesByAttribs(
+                    {ID: list(ASUS_PAGE_IDS)}, "next", None, "field",
+                ), None) is None
+            ):
+                return
+            controller = buffer.asus_router_navigation = RouterNavigation(buffer, scope)
             log.info("ASUS Router Access enabled in %s", obj.appModule.appName)
         else:
-            controller.configured_address = configured_address
+            controller.scope = scope
     if obj.role not in FIELD_ROLES or (obj.name or "").strip():
         return
     try:
@@ -1154,9 +1408,7 @@ def update_focused_document(obj, configured_address):
         obj.name = label
 
 
-def detach_router_documents(configured_address=None):
+def detach_router_documents(addresses=None, include_http=True):
     for controller in tuple(ROUTER_NAVIGATIONS):
-        if configured_address is None or not is_router_document(
-            controller.buffer.documentConstantIdentifier, configured_address,
-        ):
+        if addresses is None or not is_router_document(controller.buffer.documentConstantIdentifier, addresses, include_http):
             controller.detach()

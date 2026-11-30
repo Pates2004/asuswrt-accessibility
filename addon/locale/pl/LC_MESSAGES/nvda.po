@@ -6,14 +6,11 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 
-msgid "&Browser"
-msgstr "&Przeglądarka"
-
 msgid "&Open ASUS router interface"
 msgstr "&Otwórz panel ASUS"
 
-msgid "&Router address"
-msgstr "&Adres routera"
+msgid "&Router addresses (one per line, without http:// or https://)"
+msgstr "&Adresy routera (po jednym w wierszu, bez http:// i https://)"
 
 msgid "&User guide"
 msgstr "&Instrukcja obsługi"
@@ -21,8 +18,8 @@ msgstr "&Instrukcja obsługi"
 msgid "2.4 GHz"
 msgstr "2,4 GHz"
 
-msgid "2.4 GHz — include channel 13"
-msgstr "2,4 GHz — uwzględnij kanał 13"
+msgid "2.4 GHz — allow automatic selection of channels 12 and 13"
+msgstr "2,4 GHz — uwzględnij kanały 12 i 13 przy automatycznym wyborze"
 
 msgid "5 GHz — enable 160 MHz channel width"
 msgstr "5 GHz — włącz szerokość 160 MHz"
@@ -174,8 +171,8 @@ msgstr "Włącz reguły routingu Dual WAN — Tak"
 msgid "Enter a number from 0 to 359."
 msgstr "Wpisz liczbę od 0 do 359."
 
-msgid "Enter the router's IP address or hostname. For HTTPS, enter the full address starting with https://."
-msgstr "Wpisz adres IP lub nazwę routera. Dla HTTPS wpisz pełny adres z https://."
+msgid "Enter one router address per line without http:// or https://. You can add a port, for example router.home:8443."
+msgstr "Wpisz po jednym adresie routera w wierszu, bez http:// i https://. Możesz dopisać port, na przykład router.home:8443."
 
 msgid "Ethernet backhaul mode"
 msgstr "Tryb sieci Ethernet zaplecza"
@@ -369,8 +366,8 @@ msgstr "Przywróć domyślny kolor Aura RGB"
 msgid "Return to the tab with the Aura RGB settings."
 msgstr "Wróć do karty z ustawieniami Aura RGB."
 
-msgid "Router address"
-msgstr "Adres routera"
+msgid "Router addresses"
+msgstr "Adresy routera"
 
 msgid "Router administrator password"
 msgstr "Hasło administratora routera"
@@ -411,8 +408,8 @@ msgstr "Powiadomienia o zmianach bezpieczeństwa"
 msgid "Separate the 2.4 GHz and 5 GHz networks"
 msgstr "Rozdziel sieci 2,4 GHz i 5 GHz"
 
-msgid "Settings tabs"
-msgstr "Zakładki ustawień"
+msgid "Settings"
+msgstr "Ustawienia"
 
 msgid "Show password"
 msgstr "Pokaż hasło"
@@ -423,8 +420,80 @@ msgstr "Pomiń tworzenie sieci IoT"
 msgid "Subnet mask for the VPN route"
 msgstr "Maska podsieci dla trasy VPN"
 
-msgid "System default browser"
-msgstr "Przeglądarka domyślna systemu"
+msgid "Aura RGB night mode schedule"
+msgstr "Harmonogram trybu nocnego Aura RGB"
+
+msgid "Aura RGB schedule"
+msgstr "Harmonogram Aura RGB"
+
+msgid "Change router login details"
+msgstr "Zmień dane logowania do routera"
+
+msgid "Choose an Internet service"
+msgstr "Wybierz usługę internetową"
+
+msgid "Confirm the new administrator password"
+msgstr "Powtórz nowe hasło administratora"
+
+msgid "Continue with HTTP"
+msgstr "Kontynuuj przez HTTP"
+
+msgid "Continue with HTTPS"
+msgstr "Kontynuuj przez HTTPS"
+
+msgid "Current router administrator password"
+msgstr "Obecne hasło administratora routera"
+
+msgid "Delete network profile"
+msgstr "Usuń profil sieciowy"
+
+msgid "Do not show this message again"
+msgstr "Nie wyświetlaj tego komunikatu ponownie"
+
+msgid "Include &HTTP and HTTPS (clear for HTTPS only)"
+msgstr "Uwzględniaj &HTTP i HTTPS (odznacz, aby używać tylko HTTPS)"
+
+msgid "Help with network analysis"
+msgstr "Pomoc dotycząca analizy sieci"
+
+msgid "Help with the Internet connection"
+msgstr "Pomoc dotycząca połączenia internetowego"
+
+msgid "Help with the LAN IP address"
+msgstr "Pomoc dotycząca adresu IP w sieci LAN"
+
+msgid "Network profile status"
+msgstr "Stan profilu sieciowego"
+
+msgid "New router administrator password"
+msgstr "Nowe hasło administratora routera"
+
+msgid "New router administrator username"
+msgstr "Nowa nazwa użytkownika administratora routera"
+
+msgid "Refresh CAPTCHA image"
+msgstr "Odśwież obraz CAPTCHA"
+
+msgid "Run network diagnostics"
+msgstr "Uruchom diagnostykę sieci"
+
+msgid "Select Aura RGB for the Boost button"
+msgstr "Wybierz Aura RGB dla przycisku Boost"
+
+msgid "Show Wi-Fi QR code"
+msgstr "Pokaż kod QR sieci Wi-Fi"
+
+msgid "Wi-Fi 7 mode"
+msgstr "Tryb Wi-Fi 7"
+
+msgid "Wi-Fi network name (SSID)"
+msgstr "Nazwa sieci Wi-Fi (SSID)"
+
+msgid "Wi-Fi network password"
+msgstr "Hasło sieci Wi-Fi"
+
+msgid "Wi-Fi scheduling"
+msgstr "Harmonogram Wi-Fi"
 
 msgid "System LED night mode"
 msgstr "Tryb nocny diod LED systemu"

@@ -1,6 +1,4 @@
 import os
-from pathlib import Path
-import subprocess
 
 import addonHandler
 import config
@@ -12,7 +10,7 @@ from scriptHandler import script
 import ui
 import wx
 
-from .address import DEFAULT_ADDRESS, normalize_address
+from .address import configured_addresses, normalize_addresses, panel_url
 from .navigation import (
     MENU_NAME_MODES,
     SETTINGS,
@@ -26,23 +24,7 @@ addonHandler.initTranslation()
 
 
 ADDON_TITLE = "ASUSWRT Accessibility"
-ADDRESS_LABEL = _("Router address")
-
-
-def installed_browsers():
-    locations = (
-        ("Google Chrome", "Google/Chrome/Application/chrome.exe"),
-        ("Mozilla Firefox", "Mozilla Firefox/firefox.exe"),
-        ("Microsoft Edge", "Microsoft/Edge/Application/msedge.exe"),
-    )
-    paths = (os.environ.get(name) for name in ("ProgramW6432", "ProgramFiles", "ProgramFiles(x86)", "LocalAppData"))
-    roots = tuple(dict.fromkeys(Path(path) for path in paths if path))
-    for label, relative_path in locations:
-        for root in roots:
-            executable = root / relative_path
-            if executable.is_file():
-                yield label, executable
-                break
+ADDRESS_LABEL = _("Router addresses")
 
 
 class RouterSettingsPanel(SettingsPanel):
@@ -50,15 +32,13 @@ class RouterSettingsPanel(SettingsPanel):
 
     def makeSettings(self, settingsSizer):
         helper = guiHelper.BoxSizerHelper(self, sizer=settingsSizer)
+        settings = config.conf[SETTINGS]
         self.address = helper.addLabeledControl(
-            _("&Router address"), wx.TextCtrl,
-            value=config.conf[SETTINGS]["address"], size=(self.scaleSize(290), -1),
+            _("&Router addresses (one per line, without http:// or https://)"), wx.TextCtrl, style=wx.TE_MULTILINE,
+            value="\n".join(configured_addresses(settings)), size=(self.scaleSize(360), self.scaleSize(76)),
         )
-        self.browsers = tuple(installed_browsers()) + ((_("System default browser"), None),)
-        self.browser = helper.addLabeledControl(
-            _("&Browser"), wx.Choice, choices=[label for label, _ in self.browsers],
-        )
-        self.browser.SetSelection(0)
+        self.include_http = helper.addItem(wx.CheckBox(self, label=_("Include &HTTP and HTTPS (clear for HTTPS only)")))
+        self.include_http.SetValue(settings["includeHttp"])
         self.menu_names = helper.addLabeledControl(
             _("Menu link &names"),
             wx.Choice,
@@ -68,40 +48,38 @@ class RouterSettingsPanel(SettingsPanel):
         helper.addItem(wx.Button(self, label=_("&Open ASUS router interface"))).Bind(wx.EVT_BUTTON, self.open_panel)
         helper.addItem(wx.Button(self, label=_("&User guide"))).Bind(wx.EVT_BUTTON, self.open_help)
 
-    def validated_address(self):
+    def validated_addresses(self):
         try:
-            return normalize_address(self.address.GetValue())
+            return normalize_addresses(self.address.GetValue())
         except (ValueError, UnicodeError):
             self._validationErrorMessageBox(
-                _("Enter the router's IP address or hostname. For HTTPS, enter the full address starting with https://."),
+                _("Enter one router address per line without http:// or https://. You can add a port, for example router.home:8443."),
                 ADDRESS_LABEL,
             )
             self.address.SetFocus()
             return None
 
     def isValid(self):
-        return self.validated_address() is not None
+        return self.validated_addresses() is not None
 
     def onSave(self):
-        address = normalize_address(self.address.GetValue())
+        addresses = normalize_addresses(self.address.GetValue())
+        include_http = self.include_http.GetValue()
         settings = config.conf[SETTINGS]
-        previous_address = settings["address"]
-        settings["address"] = address
+        changed_scope = addresses != configured_addresses(settings) or include_http != settings["includeHttp"]
+        settings["addresses"] = list(addresses)
+        settings["includeHttp"] = include_http
         settings["menuNameMode"] = MENU_NAME_MODES[self.menu_names.GetSelection()]
-        if address != previous_address:
-            detach_router_documents(address)
-        self.address.ChangeValue(address)
+        if changed_scope:
+            detach_router_documents(addresses, include_http)
+        self.address.ChangeValue("\n".join(addresses))
 
     def open_panel(self, event):
-        address = self.validated_address()
-        if address is None:
+        addresses = self.validated_addresses()
+        if addresses is None:
             return
-        _, executable = self.browsers[self.browser.GetSelection()]
         try:
-            if executable is None:
-                os.startfile(address)
-            else:
-                subprocess.Popen([str(executable), address])
+            os.startfile(panel_url(addresses[0], self.include_http.GetValue()))
         except OSError:
             ui.message(_("Could not open the ASUS router interface."))
 
@@ -120,7 +98,9 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
     def __init__(self):
         super().__init__()
         config.conf.spec[SETTINGS] = {
-            "address": f"string(default='{DEFAULT_ADDRESS}')",
+            "address": "string(default='')",
+            "addresses": "string_list(default=list())",
+            "includeHttp": "boolean(default=True)",
             "menuNameMode": "option('addon', 'router', 'both', default='addon')",
         }
         NVDASettingsDialog.categoryClasses.append(RouterSettingsPanel)
@@ -131,13 +111,15 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
         super().terminate()
 
     def chooseNVDAObjectOverlayClasses(self, obj, clsList):
-        overlay = router_overlay_class(obj, config.conf[SETTINGS]["address"])
+        settings = config.conf[SETTINGS]
+        overlay = router_overlay_class(obj, configured_addresses(settings), settings["includeHttp"])
         if overlay:
             clsList.insert(0, overlay)
 
     def event_gainFocus(self, obj, nextHandler):
         try:
-            update_focused_document(obj, config.conf[SETTINGS]["address"])
+            settings = config.conf[SETTINGS]
+            update_focused_document(obj, configured_addresses(settings), settings["includeHttp"])
         finally:
             nextHandler()
 

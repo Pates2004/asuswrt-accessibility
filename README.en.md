@@ -13,8 +13,8 @@ An NVDA add-on for navigating the [ASUSWRT](https://www.asus.com/content/asuswrt
 ## Settings and keyboard shortcut
 
 - Open the NVDA menu and go to **Preferences → Settings → ASUSWRT Accessibility**.
-- For a different router address, enter it under **Router address** and select **OK** or **Apply**. Include the scheme and any nonstandard port for HTTPS, for example `https://192.168.50.1:8443/`.
-- **Open ASUS router interface** uses the address in the field and the selected browser. You can also use the system default browser.
+- Enter one address per line under **Router addresses**, omitting `http://` and `https://`. The defaults are `192.168.50.1` and `asusrouter.com`. You can specify a port, for example `router.home:8443`.
+- **Include HTTP and HTTPS** is checked by default. Clear it to use HTTPS only. The add-on detects the router in browsers with compatible NVDA browse mode. **Open ASUS router interface** uses the first address and the Windows default browser.
 - **Menu link names** offers add-on names, ASUSWRT names, or both when different. NVDA reads the router's caption when the add-on has no name for an item.
 - To assign a shortcut, open **Preferences → Input Gestures → ASUSWRT Accessibility**, select **Opens ASUSWRT Accessibility settings**, and choose **Add**. The command starts without a shortcut.
 
@@ -32,6 +32,8 @@ An NVDA add-on for navigating the [ASUSWRT](https://www.asus.com/content/asuswrt
 `Tab` and `Shift+Tab` include ASUSWRT menu items and tabs. NVDA moves to those items in browse mode when they cannot receive browser focus. On the login screen, `Tab` moves from the last field to **Log in**, and `Enter` submits the form. NVDA reports the technical frames at the top of the login page according to its usual settings.
 
 In Quick Internet Setup, use `Tab` and `Shift+Tab` to move through form fields and buttons such as Previous and Next. Press `Enter` to activate a button. The wizard includes labels for administrator and Wi-Fi fields, including separate bands, and can announce validation messages. Aura RGB controls are on the router dashboard. The system LEDs use a separate switch in **AiMesh → System Settings**.
+
+When you enable focus mode manually with `NVDA+Space`, Tab, Shift+Tab, and the arrow keys stay in place on the router page. Press the same shortcut to resume navigation.
 
 On the dashboard, Bandwidth Monitor, Traffic Analyzer, and real-time traffic monitor, use `B` to find the measurements button. Press `Enter` to open a list of the currently available measurements. The dashboard list includes timestamped upload and download samples whenever the chart provides a data table. The real-time monitor list includes the chart scale marks. Use the arrow keys to read each row and `Esc` to close the list.
 
