@@ -6,6 +6,7 @@ from urllib.parse import urlsplit
 DEFAULT_ADDRESS = "192.168.50.1"
 DEFAULT_ADDRESSES = (DEFAULT_ADDRESS, "asusrouter.com")
 DEFAULT_PORTS = {"http": 80, "https": 443}
+PROTOCOL_MODES = ("both", "http", "https")
 HOST_LABEL = re.compile(r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?")
 
 
@@ -58,12 +59,12 @@ def configured_addresses(settings):
     return tuple(addresses) or DEFAULT_ADDRESSES
 
 
-def is_router_document(url, addresses, include_http=True):
+def is_router_document(url, addresses, protocol_mode="both"):
     if not isinstance(url, str):
         return False
     try:
         parsed = urlsplit(url)
-        if parsed.scheme not in DEFAULT_PORTS or (parsed.scheme == "http" and not include_http):
+        if parsed.scheme not in DEFAULT_PORTS or protocol_mode not in ("both", parsed.scheme):
             return False
         host, port = split_address(parsed.netloc)
         port = port or DEFAULT_PORTS[parsed.scheme]
@@ -76,7 +77,7 @@ def is_router_document(url, addresses, include_http=True):
         return False
 
 
-def panel_url(address, include_http):
+def panel_url(address, protocol_mode):
     _host, port = split_address(address)
-    scheme = "https" if not include_http or port in (443, 8443) else "http"
+    scheme = ("https" if port in (443, 8443) else "http") if protocol_mode == "both" else protocol_mode
     return f"{scheme}://{address}/"

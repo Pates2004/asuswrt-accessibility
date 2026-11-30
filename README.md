@@ -14,7 +14,8 @@ Dodatek NVDA ułatwiający obsługę panelu [ASUSWRT](https://www.asus.com/conte
 
 - Wejdź w menu NVDA → **Preferencje → Ustawienia → ASUSWRT Accessibility**.
 - W polu **Adresy routera** wpisuj po jednym adresie w wierszu, bez `http://` i `https://`. Domyślne wpisy to `192.168.50.1` i `asusrouter.com`. Możesz dopisać port, np. `router.home:8443`.
-- Zaznaczone pole **Uwzględniaj HTTP i HTTPS** pozwala używać obu protokołów. Odznacz je, aby dodatek działał tylko przez HTTPS. Dodatek wykrywa panel w przeglądarkach ze zgodnym trybem przeglądania NVDA. **Otwórz panel ASUS** używa pierwszego adresu i domyślnej przeglądarki Windows.
+- W polu **Uwzględniane protokoły** wybierz **HTTP i HTTPS** (domyślnie), **Tylko HTTP** albo **Tylko HTTPS**.
+- Domyślnie zaznaczona opcja **Automatycznie włączaj dostępność w obsługiwanych przeglądarkach** obejmuje wszystkie przeglądarki ze zgodnym trybem przeglądania NVDA. Po jej odznaczeniu wybierz Chrome, Firefox lub Edge w grupie **Przeglądarki w trybie ręcznym**. Wybór jest zapamiętywany. **Otwórz panel ASUS** używa pierwszego adresu. Otwiera go w domyślnej przeglądarce Windows w trybie automatycznym albo w pierwszej zaznaczonej, zainstalowanej przeglądarce w trybie ręcznym.
 - **Nazwy linków w menu** pozwalają używać nazw z dodatku, nazw z ASUSWRT albo obu, gdy się różnią. Jeśli dodatek nie ma własnej nazwy, NVDA czyta nazwę panelu.
 - Własną kombinację przypiszesz w **Preferencje → Zdarzenia wejścia → ASUSWRT Accessibility → Otwiera ustawienia ASUSWRT Accessibility**. Zaznacz polecenie, wybierz **Dodaj**, naciśnij kombinację, a potem zapisz zmiany. Polecenie początkowo nie ma przypisanego skrótu.
 

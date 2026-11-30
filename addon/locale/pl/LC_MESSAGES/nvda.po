@@ -450,8 +450,47 @@ msgstr "Usuń profil sieciowy"
 msgid "Do not show this message again"
 msgstr "Nie wyświetlaj tego komunikatu ponownie"
 
-msgid "Include &HTTP and HTTPS (clear for HTTPS only)"
-msgstr "Uwzględniaj &HTTP i HTTPS (odznacz, aby używać tylko HTTPS)"
+msgid "Included &protocols"
+msgstr "Uwzględniane &protokoły"
+
+msgid "HTTP and HTTPS"
+msgstr "HTTP i HTTPS"
+
+msgid "HTTP only"
+msgstr "Tylko HTTP"
+
+msgid "HTTPS only"
+msgstr "Tylko HTTPS"
+
+msgid "Automatically &enable accessibility in supported browsers"
+msgstr "&Automatycznie włączaj dostępność w obsługiwanych przeglądarkach"
+
+msgid "Browsers in manual mode"
+msgstr "Przeglądarki w trybie ręcznym"
+
+msgid "Select an installed browser to open the router."
+msgstr "Zaznacz zainstalowaną przeglądarkę, aby otworzyć panel routera."
+
+msgid "Choose a wireless device"
+msgstr "Wybierz urządzenie bezprzewodowe"
+
+msgid "Choose a device for the DHCP reservation"
+msgstr "Wybierz urządzenie do rezerwacji DHCP"
+
+msgid "Choose a device for the route gateway"
+msgstr "Wybierz urządzenie jako bramę trasy"
+
+msgid "Choose a Dual WAN monitoring target"
+msgstr "Wybierz cel monitorowania Dual WAN"
+
+msgid "Run Netstat"
+msgstr "Uruchom Netstat"
+
+msgid "Wake the selected device"
+msgstr "Wznów wybrane urządzenie"
+
+msgid "Choose a device to wake"
+msgstr "Wybierz urządzenie do wznowienia"
 
 msgid "Help with network analysis"
 msgstr "Pomoc dotycząca analizy sieci"

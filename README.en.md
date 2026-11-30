@@ -14,7 +14,8 @@ An NVDA add-on for navigating the [ASUSWRT](https://www.asus.com/content/asuswrt
 
 - Open the NVDA menu and go to **Preferences → Settings → ASUSWRT Accessibility**.
 - Enter one address per line under **Router addresses**, omitting `http://` and `https://`. The defaults are `192.168.50.1` and `asusrouter.com`. You can specify a port, for example `router.home:8443`.
-- **Include HTTP and HTTPS** is checked by default. Clear it to use HTTPS only. The add-on detects the router in browsers with compatible NVDA browse mode. **Open ASUS router interface** uses the first address and the Windows default browser.
+- Under **Included protocols**, choose **HTTP and HTTPS** (the default), **HTTP only**, or **HTTPS only**.
+- **Automatically enable accessibility in supported browsers** is checked by default and covers all browsers with compatible NVDA browse mode. Clear it to select Chrome, Firefox, or Edge under **Browsers in manual mode**. The add-on remembers your choices. **Open ASUS router interface** uses the first address. It opens the Windows default browser in automatic mode or the first selected, installed browser in manual mode.
 - **Menu link names** offers add-on names, ASUSWRT names, or both when different. NVDA reads the router's caption when the add-on has no name for an item.
 - To assign a shortcut, open **Preferences → Input Gestures → ASUSWRT Accessibility**, select **Opens ASUSWRT Accessibility settings**, and choose **Add**. The command starts without a shortcut.
 

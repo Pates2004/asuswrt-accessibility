@@ -1,4 +1,6 @@
 import os
+from pathlib import Path
+import subprocess
 
 import addonHandler
 import config
@@ -10,10 +12,11 @@ from scriptHandler import script
 import ui
 import wx
 
-from .address import configured_addresses, normalize_addresses, panel_url
+from .address import PROTOCOL_MODES, normalize_addresses, panel_url
 from .navigation import (
     MENU_NAME_MODES,
     SETTINGS,
+    configured_scope,
     detach_router_documents,
     router_overlay_class,
     update_focused_document,
@@ -25,6 +28,23 @@ addonHandler.initTranslation()
 
 ADDON_TITLE = "ASUSWRT Accessibility"
 ADDRESS_LABEL = _("Router addresses")
+BROWSERS = (
+    ("chrome", "Google Chrome", "Google/Chrome/Application/chrome.exe"),
+    ("firefox", "Mozilla Firefox", "Mozilla Firefox/firefox.exe"),
+    ("msedge", "Microsoft Edge", "Microsoft/Edge/Application/msedge.exe"),
+)
+
+
+def first_installed_browser(enabled):
+    paths = (os.environ.get(name) for name in ("ProgramW6432", "ProgramFiles", "ProgramFiles(x86)", "LocalAppData"))
+    roots = tuple(dict.fromkeys(Path(path) for path in paths if path))
+    for browser, _label, relative_path in BROWSERS:
+        if browser in enabled:
+            for root in roots:
+                executable = root / relative_path
+                if executable.is_file():
+                    return executable
+    return None
 
 
 class RouterSettingsPanel(SettingsPanel):
@@ -33,12 +53,30 @@ class RouterSettingsPanel(SettingsPanel):
     def makeSettings(self, settingsSizer):
         helper = guiHelper.BoxSizerHelper(self, sizer=settingsSizer)
         settings = config.conf[SETTINGS]
+        addresses, protocol_mode, _browsers = configured_scope(settings)
         self.address = helper.addLabeledControl(
             _("&Router addresses (one per line, without http:// or https://)"), wx.TextCtrl, style=wx.TE_MULTILINE,
-            value="\n".join(configured_addresses(settings)), size=(self.scaleSize(360), self.scaleSize(76)),
+            value="\n".join(addresses), size=(self.scaleSize(360), self.scaleSize(76)),
         )
-        self.include_http = helper.addItem(wx.CheckBox(self, label=_("Include &HTTP and HTTPS (clear for HTTPS only)")))
-        self.include_http.SetValue(settings["includeHttp"])
+        self.protocols = helper.addLabeledControl(
+            _("Included &protocols"), wx.Choice,
+            choices=[_("HTTP and HTTPS"), _("HTTP only"), _("HTTPS only")],
+        )
+        self.protocols.SetSelection(PROTOCOL_MODES.index(protocol_mode))
+        self.auto_detect = helper.addItem(wx.CheckBox(
+            self, label=_("Automatically &enable accessibility in supported browsers"),
+        ))
+        self.auto_detect.SetValue(settings["autoDetectBrowsers"])
+        self.auto_detect.Bind(wx.EVT_CHECKBOX, self.update_browser_controls)
+        browser_group = wx.StaticBoxSizer(wx.VERTICAL, self, _("Browsers in manual mode"))
+        self.browsers = {}
+        for browser, label, _executable in BROWSERS:
+            check = wx.CheckBox(browser_group.GetStaticBox(), label=label)
+            check.SetValue(browser in settings["browsers"])
+            self.browsers[browser] = check
+            browser_group.Add(check, flag=wx.ALL, border=self.scaleSize(4))
+        helper.addItem(browser_group)
+        self.update_browser_controls()
         self.menu_names = helper.addLabeledControl(
             _("Menu link &names"),
             wx.Choice,
@@ -62,24 +100,41 @@ class RouterSettingsPanel(SettingsPanel):
     def isValid(self):
         return self.validated_addresses() is not None
 
+    def update_browser_controls(self, event=None):
+        for check in self.browsers.values():
+            check.Enable(not self.auto_detect.GetValue())
+
+    def selected_browsers(self):
+        return [browser for browser, check in self.browsers.items() if check.GetValue()]
+
     def onSave(self):
         addresses = normalize_addresses(self.address.GetValue())
-        include_http = self.include_http.GetValue()
         settings = config.conf[SETTINGS]
-        changed_scope = addresses != configured_addresses(settings) or include_http != settings["includeHttp"]
+        previous_scope = configured_scope(settings)
         settings["addresses"] = list(addresses)
-        settings["includeHttp"] = include_http
+        settings["protocolMode"] = PROTOCOL_MODES[self.protocols.GetSelection()]
+        settings["autoDetectBrowsers"] = self.auto_detect.GetValue()
+        settings["browsers"] = self.selected_browsers()
         settings["menuNameMode"] = MENU_NAME_MODES[self.menu_names.GetSelection()]
-        if changed_scope:
-            detach_router_documents(addresses, include_http)
+        scope = configured_scope(settings)
+        if scope != previous_scope:
+            detach_router_documents(*scope)
         self.address.ChangeValue("\n".join(addresses))
 
     def open_panel(self, event):
         addresses = self.validated_addresses()
         if addresses is None:
             return
+        url = panel_url(addresses[0], PROTOCOL_MODES[self.protocols.GetSelection()])
         try:
-            os.startfile(panel_url(addresses[0], self.include_http.GetValue()))
+            if self.auto_detect.GetValue():
+                os.startfile(url)
+            else:
+                executable = first_installed_browser(self.selected_browsers())
+                if executable is None:
+                    ui.message(_("Select an installed browser to open the router."))
+                    return
+                subprocess.Popen([str(executable), url])
         except OSError:
             ui.message(_("Could not open the ASUS router interface."))
 
@@ -101,6 +156,9 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
             "address": "string(default='')",
             "addresses": "string_list(default=list())",
             "includeHttp": "boolean(default=True)",
+            "protocolMode": "option('', 'both', 'http', 'https', default='')",
+            "autoDetectBrowsers": "boolean(default=True)",
+            "browsers": "string_list(default=list('chrome', 'firefox', 'msedge'))",
             "menuNameMode": "option('addon', 'router', 'both', default='addon')",
         }
         NVDASettingsDialog.categoryClasses.append(RouterSettingsPanel)
@@ -111,15 +169,13 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
         super().terminate()
 
     def chooseNVDAObjectOverlayClasses(self, obj, clsList):
-        settings = config.conf[SETTINGS]
-        overlay = router_overlay_class(obj, configured_addresses(settings), settings["includeHttp"])
+        overlay = router_overlay_class(obj, *configured_scope(config.conf[SETTINGS]))
         if overlay:
             clsList.insert(0, overlay)
 
     def event_gainFocus(self, obj, nextHandler):
         try:
-            settings = config.conf[SETTINGS]
-            update_focused_document(obj, configured_addresses(settings), settings["includeHttp"])
+            update_focused_document(obj, *configured_scope(config.conf[SETTINGS]))
         finally:
             nextHandler()
 
