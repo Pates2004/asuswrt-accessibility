@@ -13,6 +13,7 @@ from controlTypes import OutputReason, Role, State
 from logHandler import log
 from NVDAObjects.IAccessible import IAccessible
 import textInfos
+from textUtils import getOffsetConverter
 from virtualBuffers import VBufStorage_findMatch_notEmpty, VBufStorage_findMatch_word
 from virtualBuffers.gecko_ia2 import Gecko_ia2
 
@@ -31,10 +32,12 @@ CLICK = "IAccessibleAction_click"
 SETTINGS = "asusRouterAccess"
 MENU_NAME_MODES = ("addon", "router", "both")
 MENU_LANDMARK_IDS = ("mainMenu", "tabMenu")
+MENU_GROUP_CLASS = "menu_Split"
+MENU_GROUP_CAPTIONS = frozenset(("general", "advanced settings", "ogólne", "ustawienia zaawansowane"))
 ROUTER_NAVIGATIONS = WeakSet()
 HEADING_LEVELS = {
     "formfonttitle": 1, "login-title-desc": 1, "pageTitle": 1, "titleMain": 1,
-    "menu_Split": 2, "rog-title": 2, "formfontsubtitle": 2, "profile_setting_title": 2,
+    "rog-title": 2, "formfontsubtitle": 2, "profile_setting_title": 2,
 }
 HEADING_IDS = {"welcomeTitle": 1, "chpass_title": 2}
 NETWORK_MAP_PATH = "/index.asp"
@@ -47,6 +50,7 @@ PAGE_HEADINGS = {
     AIMESH_PATH: ("FormTitle", "AiMesh"),
     DASHBOARD_PATH: ("FormTitle", _("Dashboard")),
     VPN_SERVER_PATH: ("FormTitle", _("VPN servers")),
+    "/Advanced_VPNClient_Content.asp": ("FormTitle", "VPN Fusion"),
     "/MLO.asp": ("FormTitle", "MLO"),
     "/adGuard_DNS.asp": ("FormTitle", "AdGuard DNS"),
 }
@@ -67,6 +71,7 @@ MAP_INTERNET_CELLS = ("single_wan_icon", "primary_wan_icon", "secondary_wan_icon
 MAP_CARD_WRAPPERS = (*MAP_INTERNET_CELLS, "single_wan_status", "clientsContainer", "ameshContainer")
 MAP_CARD_ICONS = ("iconInternet", "iconInternet_primary", "iconInternet_secondary", "iconClient", "iconAMesh")
 MAP_CARD_CAPTIONS = ("internet", "clients", "amesh")
+MAP_COPY_DDNS_ID = "copyDdns"
 LANDMARKS = {
     "mainMenu": ("navigation", _("Router menu")),
     "tabMenu": ("navigation", _("Settings")),
@@ -395,8 +400,6 @@ def contextual_label_scope(path, element_id, role, style):
             return "routing_table"
         if role == Role.EDITABLETEXT and "input_32_table" in style:
             return "watchdog_table"
-    if path == "/index.asp" and role == Role.LINK and not element_id:
-        return "copyDdns"
     if path == VPN_SERVER_PATH and VPN_SWITCH_CLASS in style:
         return "srv_profile_list"
     return None
@@ -413,8 +416,7 @@ def contextual_labels(scope, fields):
         # The expected-answer field is optional. The probe hostname is the first input.
         labels = (_("DNS probe hostname"), _("Expected DNS probe answer"))[:len(matches)]
     else:
-        matches = [field for field in fields if field["role"] == Role.LINK and CLICK in field]
-        labels = (_("Copy the DDNS hostname"),)
+        return {}
     if len(matches) != len(labels):
         return {}
     return {field["uniqueID"]: label for field, label in zip(matches, labels) if "uniqueID" in field}
@@ -661,6 +663,23 @@ def joined_text(parts, indexes):
     return " ".join("".join(parts[index] for index in indexes).split())
 
 
+def plain_menu_group_indexes(parts):
+    # Gecko can flatten the group div into a text run in a layout cell.
+    for start, end, _field in control_ranges(parts, lambda field: field.get(ID) == "mainMenu"):
+        content = parts[start + 1:end]
+        covered = {
+            index
+            for first, last, _field in control_ranges(
+                content, lambda field: field["role"] in (Role.HEADING, Role.LINK, Role.BUTTON)
+                or MENU_GROUP_CLASS in field.get(CLASS, "").split() or is_menu_entry(field),
+            )
+            for index in range(first, last + 1)
+        }
+        for index in text_indexes(content, 0, len(content)):
+            if index not in covered and content[index].strip().casefold() in MENU_GROUP_CAPTIONS:
+                yield start + 1 + index
+
+
 def vpn_switch_labels(parts):
     protocols = {name.casefold(): name for name in ("PPTP", "OpenVPN", "IPsec", "WireGuard")}
     switches = [part.field for part in parts if isinstance(part, textInfos.FieldCommand)
@@ -717,9 +736,10 @@ def port_forwarding_track_offset(colors):
 
 
 class RouterPageHeading(browseMode.TextInfoQuickNavItem):
-    def __init__(self, item_type, document, position, title):
+    def __init__(self, item_type, document, position, title, level=1):
         super().__init__(item_type, document, position)
         self.title = title
+        self.level = level
 
     @property
     def label(self):
@@ -728,7 +748,7 @@ class RouterPageHeading(browseMode.TextInfoQuickNavItem):
     def report(self, readUnit=None):
         import ui
 
-        ui.message(_("{title}, heading level 1").format(title=self.title))
+        ui.message(_("{title}, heading level {level}").format(title=self.title, level=self.level))
 
 
 class RouterTextInfo:
@@ -776,6 +796,12 @@ class RouterTextInfo:
             return parts
         if not isinstance(formatConfig, dict) or formatConfig.get("extraDetail"):
             return parts
+        if config.conf[SETTINGS].get("showMenuGroupHeadings", False):
+            for index in reversed(list(plain_menu_group_indexes(parts))):
+                header = textInfos.ControlField(role=Role.HEADING, states=set(), level="2",
+                                               _startOfNode=True, _endOfNode=True)
+                parts[index:index + 1] = [textInfos.FieldCommand("controlStart", header), parts[index],
+                                         textInfos.FieldCommand("controlEnd", header)]
         for start, end, field in control_ranges(parts, is_menu_entry):
             indexes = text_indexes(parts, start + 1, end)
             raw_name = joined_text(parts, indexes)
@@ -878,6 +904,14 @@ class RouterTextInfo:
         element_id = attrs.get(ID, "")
         style = attrs.get(CLASS, "").split()
         role = attrs["role"]
+        if MENU_GROUP_CLASS in style and controller.field_inside(attrs, {"mainMenu"}):
+            if config.conf[SETTINGS].get("showMenuGroupHeadings", False):
+                if role != Role.HEADING:
+                    attrs.update(role=Role.HEADING, level="2", _asusRouterType="heading")
+            elif role == Role.HEADING:
+                attrs["role"] = Role.SECTION
+                attrs.pop("level", None)
+            return attrs
         if controller.page_control(attrs, element_id, style, role):
             return attrs
         if (role == Role.LABEL and attrs.get(TAG) == "label" and not attrs.get("isHidden")
@@ -994,11 +1028,6 @@ class RouterTextInfo:
                     live_style = []
                 if "clicked" in (live_style or style):
                     attrs["states"].add(State.SELECTED)
-        if role == Role.LINK and CLICK in attrs and not attrs.get("name"):
-            scope = contextual_label_scope(controller.path, element_id, role, style)
-            label = controller.label_in_scope(scope, attrs.get("uniqueID"))
-            if label:
-                attrs["name"] = label
         if controller.path == "/AdaptiveQoS_Bandwidth_Monitor.asp" and "clientIcon" in style:
             if "opened" in style or "closed" in style:
                 attrs["states"].difference_update((State.EXPANDED, State.COLLAPSED))
@@ -1100,6 +1129,12 @@ class RouterNavigation:
             field["states"].discard(State.CLICKABLE)
             field.pop(CLICK, None)
         if page == NETWORK_MAP_PATH:
+            if field.get(TAG) == "a" and not identifier and self.field_inside(field, {MAP_COPY_DDNS_ID}):
+                # The firmware gives this href-less anchor a copy handler.
+                field["states"].difference_update((State.CLICKABLE, State.LINKED))
+                field.update(role=Role.BUTTON, name=_("Copy the DDNS hostname"), _asusRouterType="button",
+                             _asusRouterPageAction=True, _asusRouterPointerAction=True, _asusRouterCopyDDNS=True)
+                return True
             if identifier in MAP_CARD_WRAPPERS + MAP_CARD_ICONS:
                 clicked = field["states"]
                 clicked.difference_update((State.CLICKABLE, State.FOCUSABLE))
@@ -1159,6 +1194,11 @@ class RouterNavigation:
                 field.update(role=Role.BUTTON, name=_("Close client list"), _asusRouterType="button",
                              _asusRouterPointerAction=True)
                 return True
+        elif page == WIRELESS_PROFESSIONAL_PATH and identifier == "slider" and "ui-slider" in classes:
+            # The focusable handle exposes the value and the keyboard operation.
+            field["states"].discard(State.CLICKABLE)
+            field.pop(CLICK, None)
+            return True
 
         section = PAGE_LANDMARKS.get(page, {}).get(identifier)
         if section:
@@ -1228,6 +1268,35 @@ class RouterNavigation:
                 return None
         return RouterPageHeading(node_type, self.buffer, start, title)
 
+    def plain_menu_headings(self, node_type, direction, position):
+        menu = self.item_for_identifier("mainMenu")
+        if menu is None:
+            return iter(())
+        info = menu.textInfo
+        raw = self.standard_text_info(self.buffer, textInfos.offsets.Offsets(info._startOffset, info._endOffset))
+        parts = raw.getTextWithFields()
+        captions = set(plain_menu_group_indexes(parts))
+        if not captions:
+            return iter(())
+        raw_text = raw.text
+        if raw_text != "".join(part for part in parts if isinstance(part, str)):
+            return iter(())
+        converter = getOffsetConverter(raw.encoding)(raw_text)
+        headings = []
+        cursor = 0
+        for index in text_indexes(parts, 0, len(parts)):
+            text = parts[index]
+            if index in captions:
+                start = cursor + len(text) - len(text.lstrip())
+                offset = raw._startOffset + converter.strToEncodedOffsets(start)
+                heading = self.buffer.makeTextInfo(textInfos.offsets.Offsets(offset, offset))
+                if position is None or heading.compareEndPoints(position, "startToStart") * (
+                    1 if direction == "next" else -1
+                ) > 0:
+                    headings.append(RouterPageHeading(node_type, self.buffer, heading, text.strip(), level=2))
+            cursor += len(text)
+        return reversed(headings) if direction == "previous" else iter(headings)
+
     def item_for_identifier(self, identifier):
         return next(self.buffer._iterNodesByAttribs({ID: [identifier]}, "next", None, "field"), None)
 
@@ -1293,6 +1362,8 @@ class RouterNavigation:
                 attrs.append({TAG: ["label"]})
             if self.path == DASHBOARD_PATH:
                 attrs.append({CLASS: [VBufStorage_findMatch_word("close_btn")]})
+            elif self.path == NETWORK_MAP_PATH:
+                attrs.append({TAG: ["a"]})
             elif self.path == OPEN_NAT_PATH:
                 attrs.append({CLASS: [VBufStorage_findMatch_word("switch-button-container"),
                                       VBufStorage_findMatch_word("control-description")]})
@@ -1302,6 +1373,8 @@ class RouterNavigation:
             attrs = {ID: [*LANDMARKS, *PAGE_LANDMARKS.get(self.path, ())]}
         elif node_type == "heading" or node_type in ("heading1", "heading2", "heading3"):
             classes = (*HEADING_LEVELS, *PAGE_HEADING_CLASSES.get(self.path, ()))
+            if node_type in ("heading", "heading2") and config.conf[SETTINGS].get("showMenuGroupHeadings", False):
+                classes += (MENU_GROUP_CLASS,)
             identifiers = (*HEADING_IDS, "statusTitle_NM") if self.path == NETWORK_MAP_PATH else tuple(HEADING_IDS)
             attrs = [{CLASS: [VBufStorage_findMatch_word(value) for value in classes]}, {ID: list(identifiers)}]
             if self.path == "/SDN.asp":
@@ -1328,6 +1401,18 @@ class RouterNavigation:
         ):
             return standard
         items = [standard, self._router_items(nodeType, direction, pos)]
+        if self.path == NETWORK_MAP_PATH and nodeType in ("link", "unvisitedLink"):
+            items[0] = (item for item in standard if not item.textInfo._getControlFieldAttribs(
+                *item.vbufFieldIdentifier,
+            ).get("_asusRouterCopyDDNS"))
+        if nodeType in ("heading", "heading2"):
+            if config.conf[SETTINGS].get("showMenuGroupHeadings", False):
+                items.append(self.plain_menu_headings(nodeType, direction, pos))
+            else:
+                # The native heading iterator matches raw attributes before normalization.
+                items[0] = (item for item in standard if item.textInfo._getControlFieldAttribs(
+                    *item.vbufFieldIdentifier,
+                )["role"] == Role.HEADING)
         if self.path in PAGE_HEADINGS and nodeType in ("heading", "heading1"):
             heading = self.page_heading(nodeType, direction, pos)
             if heading is not None:
@@ -1509,6 +1594,8 @@ class RouterNavigation:
             queries.append({CLICK: [VBufStorage_findMatch_notEmpty]})
         elif self.path == AIMESH_PATH:
             queries.append({TAG: ["span"], CLICK: [VBufStorage_findMatch_notEmpty]})
+        elif self.path == NETWORK_MAP_PATH:
+            queries.append({TAG: ["a"]})
         if not queries and not include_menu:
             return False
         current = caret.copy()

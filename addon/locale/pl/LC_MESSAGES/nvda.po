@@ -594,6 +594,9 @@ msgstr "{band_name} — kanał rozszerzający"
 msgid "Menu link &names"
 msgstr "&Nazwy linków w menu"
 
+msgid "Show router menu groups as &headings"
+msgstr "Czytaj grupy menu routera jako &nagłówki"
+
 msgid "Add-on names"
 msgstr "Nazwy z dodatku"
 
@@ -744,5 +747,5 @@ msgstr "Przełącz przekierowanie portów"
 msgid "Could not locate the port forwarding switch."
 msgstr "Nie udało się odnaleźć przełącznika przekierowania portów."
 
-msgid "{title}, heading level 1"
-msgstr "{title}, nagłówek poziomu 1"
+msgid "{title}, heading level {level}"
+msgstr "{title}, nagłówek poziomu {level}"

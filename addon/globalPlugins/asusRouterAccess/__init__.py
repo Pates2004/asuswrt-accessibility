@@ -83,6 +83,10 @@ class RouterSettingsPanel(SettingsPanel):
             choices=[_("Add-on names"), _("ASUSWRT names"), _("Both names when different")],
         )
         self.menu_names.SetSelection(MENU_NAME_MODES.index(config.conf[SETTINGS]["menuNameMode"]))
+        self.menu_group_headings = helper.addItem(wx.CheckBox(
+            self, label=_("Show router menu groups as &headings"),
+        ))
+        self.menu_group_headings.SetValue(settings["showMenuGroupHeadings"])
         helper.addItem(wx.Button(self, label=_("&Open ASUS router interface"))).Bind(wx.EVT_BUTTON, self.open_panel)
         helper.addItem(wx.Button(self, label=_("&User guide"))).Bind(wx.EVT_BUTTON, self.open_help)
 
@@ -116,6 +120,7 @@ class RouterSettingsPanel(SettingsPanel):
         settings["autoDetectBrowsers"] = self.auto_detect.GetValue()
         settings["browsers"] = self.selected_browsers()
         settings["menuNameMode"] = MENU_NAME_MODES[self.menu_names.GetSelection()]
+        settings["showMenuGroupHeadings"] = self.menu_group_headings.GetValue()
         scope = configured_scope(settings)
         if scope != previous_scope:
             detach_router_documents(*scope)
@@ -160,6 +165,7 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
             "autoDetectBrowsers": "boolean(default=True)",
             "browsers": "string_list(default=list('chrome', 'firefox', 'msedge'))",
             "menuNameMode": "option('addon', 'router', 'both', default='addon')",
+            "showMenuGroupHeadings": "boolean(default=False)",
         }
         NVDASettingsDialog.categoryClasses.append(RouterSettingsPanel)
 
