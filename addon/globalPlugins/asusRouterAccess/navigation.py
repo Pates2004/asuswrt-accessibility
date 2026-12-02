@@ -45,6 +45,7 @@ AIMESH_PATH = "/AiMesh.asp"
 OPEN_NAT_PATH = "/GameProfile.asp"
 DASHBOARD_PATH = "/GameDashboard.asp"
 CLIENT_LIST_DIALOG = "clientlist_modal"
+AURA_FRAME_ID = "light_effect_iframe"
 PAGE_HEADINGS = {
     NETWORK_MAP_PATH: ("NM_table_div", _("Network map")),
     AIMESH_PATH: ("FormTitle", "AiMesh"),
@@ -752,6 +753,19 @@ class RouterPageHeading(browseMode.TextInfoQuickNavItem):
 
 
 class RouterTextInfo:
+    def updateSelection(self):
+        super().updateSelection()
+        self.remember_dashboard_cursor()
+
+    def updateCaret(self):
+        super().updateCaret()
+        self.remember_dashboard_cursor()
+
+    def remember_dashboard_cursor(self):
+        controller = getattr(self.obj, "asus_router_navigation", None)
+        if controller and controller.path == DASHBOARD_PATH:
+            controller.remember_aura_position(self)
+
     def _getUnitOffsets(self, unit, offset):
         start, end = super()._getUnitOffsets(unit, offset)
         if unit != textInfos.UNIT_LINE or start == end:
@@ -1070,6 +1084,11 @@ class RouterNavigation:
         buffer._tabOverride = self.tab_override
         self.standard_alternative_script = buffer.getAlternativeScript
         buffer.getAlternativeScript = self.alternative_tab_script
+        self.aura_position = None
+        self.standard_handle_update = None
+        if self.path == DASHBOARD_PATH and hasattr(buffer, "_handleUpdate"):
+            self.standard_handle_update = buffer._handleUpdate
+            buffer._handleUpdate = self.handle_dashboard_update
         ROUTER_NAVIGATIONS.add(self)
 
     @property
@@ -1088,10 +1107,65 @@ class RouterNavigation:
             buffer._tabOverride = self.standard_tab
         if buffer.getAlternativeScript == self.alternative_tab_script:
             buffer.getAlternativeScript = self.standard_alternative_script
+        if self.standard_handle_update is not None and buffer._handleUpdate == self.handle_dashboard_update:
+            buffer._handleUpdate = self.standard_handle_update
         if self.is_attached:
             del buffer.asus_router_navigation
             del buffer.router_is_login
         ROUTER_NAVIGATIONS.discard(self)
+
+    def remember_aura_position(self, info):
+        self.aura_position = None
+        if (not self.is_attached or not self.buffer.isReady or not info.isCollapsed or self.buffer.passThrough
+                or not config.conf[SETTINGS].get("protectReadingCursor", True)):
+            return
+        try:
+            item = self.item_for_identifier(AURA_FRAME_ID)
+            if item is None:
+                return
+            region = item.textInfo
+            length = region._endOffset - region._startOffset
+            relative = info._startOffset - region._startOffset
+            if 0 <= relative < length <= 4096:
+                self.aura_position = (item.vbufFieldIdentifier, region._startOffset, relative, region.text)
+        except (AttributeError, COMError, LookupError, TypeError, ValueError):
+            pass
+
+    def handle_dashboard_update(self):
+        try:
+            self.restore_aura_position()
+        finally:
+            self.standard_handle_update()
+
+    def restore_aura_position(self):
+        saved = self.aura_position
+        if saved is None or not self.is_attached or not self.buffer.isReady:
+            return
+        if (self.buffer.passThrough or not config.conf[SETTINGS].get("protectReadingCursor", True)
+                or api.getFocusObject().treeInterceptor is not self.buffer):
+            self.aura_position = None
+            return
+        identifier, old_start, relative, original_text = saved
+        try:
+            base = self.standard_text_info(self.buffer, textInfos.POSITION_SELECTION)
+            start, end = base._getOffsetsFromFieldIdentifier(*identifier)
+            target = start + relative
+            if not base.isCollapsed or target >= end:
+                self.aura_position = None
+                return
+            if start == old_start:
+                return
+            # Only rebase if the same frame and contents moved together in the buffer.
+            region = self.standard_text_info(self.buffer, textInfos.offsets.Offsets(start, end))
+            if region.text != original_text:
+                self.aura_position = None
+                return
+            if base._startOffset != target:
+                caret = self.standard_text_info(self.buffer, textInfos.offsets.Offsets(target, target))
+                caret.updateSelection()
+            self.aura_position = (identifier, start, relative, original_text)
+        except (AttributeError, COMError, LookupError, TypeError, ValueError):
+            self.aura_position = None
 
     def object_for_field(self, attrs):
         try:
@@ -1102,6 +1176,29 @@ class RouterNavigation:
             return None
 
     def field_inside(self, attrs, identifiers=(), *, class_name=None):
+        # A virtual-buffer range already contains its enclosing fields. Querying the
+        # live IAccessible2 parent chain for every heading or Tab candidate is expensive.
+        try:
+            key = (str(attrs["controlIdentifier_docHandle"]), str(attrs["controlIdentifier_ID"]))
+            base = self.standard_text_info(self.buffer, textInfos.POSITION_CARET)
+            start, end = base._getOffsetsFromFieldIdentifier(*map(int, key))
+            if start < end:
+                location = self.standard_text_info(self.buffer, textInfos.offsets.Offsets(start, start + 1))
+                ancestors = []
+                for part in location.getTextWithFields():
+                    if not isinstance(part, textInfos.FieldCommand):
+                        continue
+                    if part.command == "controlEnd" and ancestors:
+                        ancestors.pop()
+                    elif part.command == "controlStart":
+                        field = part.field
+                        if (str(field.get("controlIdentifier_docHandle")), str(field.get("controlIdentifier_ID"))) == key:
+                            return any(parent.get(ID) in identifiers or (
+                                class_name and class_name in parent.get(CLASS, "").split()
+                            ) for parent in ancestors)
+                        ancestors.append(field)
+        except (AttributeError, COMError, KeyError, LookupError, TypeError, ValueError):
+            pass
         try:
             obj = self.object_for_field(attrs)
             for parent in islice(parents(getattr(obj, "parent", None)), 12):
@@ -1220,21 +1317,21 @@ class RouterNavigation:
         if self.client_list_opener_id is not None:
             return identifier == self.client_list_opener_id
         try:
-            control = self.object_for_field(field)
-            if control is None:
-                return False
-            count = self.item_for_identifier("client_count")
-            if count is not None and count.obj.parent == control:
-                self.client_list_opener_id = identifier
-                return True
             if not self.field_inside(field, {"FormTitle"}):
                 return False
+            base = self.standard_text_info(self.buffer, textInfos.POSITION_CARET)
+            bounds = base._getOffsetsFromFieldIdentifier(*map(int, identifier))
+            info = self.standard_text_info(self.buffer, textInfos.offsets.Offsets(*bounds))
             # Firefox can flatten the inline client_count span into the button's text.
-            info = self.standard_text_info(self.buffer, control)
             if re.fullmatch(r"\s*\d+\s*online\s*", info.text, re.IGNORECASE):
                 self.client_list_opener_id = identifier
                 return True
-        except (AttributeError, COMError, LookupError):
+            count = self.item_for_identifier("client_count")
+            if (count is not None and bounds[0] <= count.textInfo._startOffset < bounds[1]
+                    and count.obj.parent == self.object_for_field(field)):
+                self.client_list_opener_id = identifier
+                return True
+        except (AttributeError, COMError, LookupError, TypeError, ValueError):
             pass
         return False
 

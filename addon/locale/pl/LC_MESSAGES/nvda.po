@@ -597,6 +597,9 @@ msgstr "&Nazwy linków w menu"
 msgid "Show router menu groups as &headings"
 msgstr "Czytaj grupy menu routera jako &nagłówki"
 
+msgid "Prevent unexpected &reading cursor movement"
+msgstr "Zapobiegaj samoczynnym ruchom &kursora czytania"
+
 msgid "Add-on names"
 msgstr "Nazwy z dodatku"
 

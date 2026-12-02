@@ -87,6 +87,10 @@ class RouterSettingsPanel(SettingsPanel):
             self, label=_("Show router menu groups as &headings"),
         ))
         self.menu_group_headings.SetValue(settings["showMenuGroupHeadings"])
+        self.protect_cursor = helper.addItem(wx.CheckBox(
+            self, label=_("Prevent unexpected &reading cursor movement"),
+        ))
+        self.protect_cursor.SetValue(settings["protectReadingCursor"])
         helper.addItem(wx.Button(self, label=_("&Open ASUS router interface"))).Bind(wx.EVT_BUTTON, self.open_panel)
         helper.addItem(wx.Button(self, label=_("&User guide"))).Bind(wx.EVT_BUTTON, self.open_help)
 
@@ -121,6 +125,7 @@ class RouterSettingsPanel(SettingsPanel):
         settings["browsers"] = self.selected_browsers()
         settings["menuNameMode"] = MENU_NAME_MODES[self.menu_names.GetSelection()]
         settings["showMenuGroupHeadings"] = self.menu_group_headings.GetValue()
+        settings["protectReadingCursor"] = self.protect_cursor.GetValue()
         scope = configured_scope(settings)
         if scope != previous_scope:
             detach_router_documents(*scope)
@@ -166,6 +171,7 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
             "browsers": "string_list(default=list('chrome', 'firefox', 'msedge'))",
             "menuNameMode": "option('addon', 'router', 'both', default='addon')",
             "showMenuGroupHeadings": "boolean(default=False)",
+            "protectReadingCursor": "boolean(default=True)",
         }
         NVDASettingsDialog.categoryClasses.append(RouterSettingsPanel)
 
