@@ -34,7 +34,7 @@ An NVDA add-on for navigating the [ASUSWRT](https://www.asus.com/content/asuswrt
 
 In Quick Internet Setup, use `Tab` and `Shift+Tab` to move through form fields and buttons such as Previous and Next. Press `Enter` to activate a button. The wizard includes labels for administrator and Wi-Fi fields, including separate bands, and can announce validation messages. Aura RGB controls are on the router dashboard. The system LEDs use a separate switch in **AiMesh → System Settings**.
 
-In Network Map, AiMesh, and Open NAT, press `H` to reach the page content and its sections. On the dashboard, activate **Open client list** with `Enter`. NVDA moves to the list heading when it appears. Press `Tab` to reach the close button.
+In Network Map, AiMesh, Open NAT, and AdGuard DNS, press `H` to reach the page content. On the dashboard, activate **Open client list** with `Enter`. NVDA moves to the list heading when it appears. Press `Tab` to reach the close button.
 
 When you enable focus mode manually with `NVDA+Space`, Tab, Shift+Tab, and the arrow keys stay in place on the router page. Press the same shortcut to resume navigation.
 

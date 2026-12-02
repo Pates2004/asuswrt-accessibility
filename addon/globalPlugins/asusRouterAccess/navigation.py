@@ -48,6 +48,7 @@ PAGE_HEADINGS = {
     DASHBOARD_PATH: ("FormTitle", _("Dashboard")),
     VPN_SERVER_PATH: ("FormTitle", _("VPN servers")),
     "/MLO.asp": ("FormTitle", "MLO"),
+    "/adGuard_DNS.asp": ("FormTitle", "AdGuard DNS"),
 }
 PAGE_LANDMARKS = {
     NETWORK_MAP_PATH: {"NM_table_div": ("main", _("Network map"))},
@@ -620,7 +621,7 @@ def is_menu_entry(field):
 
 
 def is_transport_frame(field):
-    return field.get(ID) == "hidden_frame" and field.get(TAG) == "iframe" and State.OFFSCREEN in field["states"]
+    return field.get(ID) == "hidden_frame" and field.get(TAG) == "iframe"
 
 
 def menu_spoken_name(addon_name, router_name, mode):
@@ -1389,7 +1390,10 @@ class RouterNavigation:
                 caret.collapse()
                 if self.tab_in_dialog(direction, caret):
                     return
-                if self.tab_to_virtual_control(direction, caret, include_menu=focus.role not in FIELD_ROLES):
+                # When leaving the first field backwards, the previous target can be a
+                # virtual settings tab. Native focus can land on the transport frame instead.
+                include_menu = direction == "previous" or focus.role not in FIELD_ROLES
+                if self.tab_to_virtual_control(direction, caret, include_menu=include_menu):
                     return
             except (COMError, AttributeError, LookupError):
                 pass
@@ -1547,11 +1551,12 @@ class RouterNavigation:
         try:
             info = item.textInfo
             field = info._getControlFieldAttribs(*item.vbufFieldIdentifier)
-            if is_transport_frame(field):
+            if is_transport_frame(field) and State.OFFSCREEN in field["states"]:
                 return info.text.strip() in ("", "about:blank")
             # Reverse lookup can return the nested document at the same offset as its iframe.
+            # Chromium can report the hidden document without marking the iframe itself offscreen.
             if field["role"] == Role.DOCUMENT and State.OFFSCREEN in field["states"]:
-                return info.text.strip() == "about:blank" and any(
+                return info.text.strip() in ("", "about:blank") and any(
                     isinstance(part, textInfos.FieldCommand)
                     and part.command == "controlStart"
                     and is_transport_frame(part.field)

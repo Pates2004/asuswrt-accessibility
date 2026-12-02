@@ -36,7 +36,7 @@ W trybie przeglądania NVDA:
 
 W Szybkiej konfiguracji Internetu użyj `Tab` i `Shift+Tab`, aby przechodzić po polach oraz przyciskach kreatora, w tym „Poprzedni” i „Następny”. Wciśnij `Enter`, aby użyć przycisku. Dodatek nazywa pola administratora i sieci Wi-Fi, także przy rozdzieleniu pasm, oraz odczytuje komunikaty walidacji. Ustawienia Aura RGB są na pulpicie. Diody systemowe mają osobny przełącznik w **AiMesh → Ustawienia systemowe**.
 
-Na Mapie sieci, w AiMesh i Open NAT użyj `H`, aby przejść do treści i jej sekcji. Na pulpicie wybierz **Otwórz listę klientów** i naciśnij `Enter`. Gdy lista się pojawi, NVDA przejdzie do jej nagłówka. `Tab` prowadzi stamtąd do przycisku zamykania.
+Na Mapie sieci, w AiMesh, Open NAT i AdGuard DNS użyj `H`, aby przejść do treści. Na pulpicie wybierz **Otwórz listę klientów** i naciśnij `Enter`. Gdy lista się pojawi, NVDA przejdzie do jej nagłówka. `Tab` prowadzi stamtąd do przycisku zamykania.
 
 Ręczne włączenie trybu fokusu klawiszami `NVDA+Spacja` zatrzymuje Tab, Shift+Tab i strzałki w panelu routera. Naciśnij tę samą kombinację, aby wrócić do nawigacji.
 
