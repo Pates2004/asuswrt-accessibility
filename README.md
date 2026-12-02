@@ -36,6 +36,8 @@ W trybie przeglądania NVDA:
 
 W Szybkiej konfiguracji Internetu użyj `Tab` i `Shift+Tab`, aby przechodzić po polach oraz przyciskach kreatora, w tym „Poprzedni” i „Następny”. Wciśnij `Enter`, aby użyć przycisku. Dodatek nazywa pola administratora i sieci Wi-Fi, także przy rozdzieleniu pasm, oraz odczytuje komunikaty walidacji. Ustawienia Aura RGB są na pulpicie. Diody systemowe mają osobny przełącznik w **AiMesh → Ustawienia systemowe**.
 
+Na Mapie sieci, w AiMesh i Open NAT użyj `H`, aby przejść do treści i jej sekcji. Na pulpicie wybierz **Otwórz listę klientów** i naciśnij `Enter`. Gdy lista się pojawi, NVDA przejdzie do jej nagłówka. `Tab` prowadzi stamtąd do przycisku zamykania.
+
 Ręczne włączenie trybu fokusu klawiszami `NVDA+Spacja` zatrzymuje Tab, Shift+Tab i strzałki w panelu routera. Naciśnij tę samą kombinację, aby wrócić do nawigacji.
 
 Na pulpicie, w monitorze przepustowości, analizatorze ruchu i monitorze ruchu w czasie rzeczywistym użyj `B`, aby znaleźć przycisk z pomiarami. `Enter` otwiera listę z aktualnie dostępnymi wartościami. Na pulpicie lista obejmuje też próbki wysyłania i pobierania z czasem pomiaru, kiedy wykres udostępnia tabelę danych. W monitorze ruchu w czasie rzeczywistym lista zawiera oznaczenia skali wykresu. Czytaj kolejne pomiary strzałkami i zamknij listę klawiszem `Esc`.

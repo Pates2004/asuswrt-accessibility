@@ -1,5 +1,5 @@
 from functools import lru_cache
-from itertools import islice
+from itertools import groupby, islice
 import re
 from urllib.parse import urlsplit
 from weakref import WeakSet
@@ -37,6 +37,35 @@ HEADING_LEVELS = {
     "menu_Split": 2, "rog-title": 2, "formfontsubtitle": 2, "profile_setting_title": 2,
 }
 HEADING_IDS = {"welcomeTitle": 1, "chpass_title": 2}
+NETWORK_MAP_PATH = "/index.asp"
+AIMESH_PATH = "/AiMesh.asp"
+OPEN_NAT_PATH = "/GameProfile.asp"
+DASHBOARD_PATH = "/GameDashboard.asp"
+CLIENT_LIST_DIALOG = "clientlist_modal"
+PAGE_HEADINGS = {
+    NETWORK_MAP_PATH: ("NM_table_div", _("Network map")),
+    AIMESH_PATH: ("FormTitle", "AiMesh"),
+    DASHBOARD_PATH: ("FormTitle", _("Dashboard")),
+    VPN_SERVER_PATH: ("FormTitle", _("VPN servers")),
+    "/MLO.asp": ("FormTitle", "MLO"),
+}
+PAGE_LANDMARKS = {
+    NETWORK_MAP_PATH: {"NM_table_div": ("main", _("Network map"))},
+    AIMESH_PATH: {
+        "AiMesh_Topology": ("region", _("AiMesh topology")),
+        "AiMesh_System_Settings": ("region", _("AiMesh system settings")),
+    },
+}
+PAGE_HEADING_CLASSES = {
+    NETWORK_MAP_PATH: ("division-block",),
+    AIMESH_PATH: ("left",),
+    OPEN_NAT_PATH: ("title-content", "new-g-p-title"),
+    DASHBOARD_PATH: ("modal-title",),
+}
+MAP_INTERNET_CELLS = ("single_wan_icon", "primary_wan_icon", "secondary_wan_icon")
+MAP_CARD_WRAPPERS = (*MAP_INTERNET_CELLS, "single_wan_status", "clientsContainer", "ameshContainer")
+MAP_CARD_ICONS = ("iconInternet", "iconInternet_primary", "iconInternet_secondary", "iconClient", "iconAMesh")
+MAP_CARD_CAPTIONS = ("internet", "clients", "amesh")
 LANDMARKS = {
     "mainMenu": ("navigation", _("Router menu")),
     "tabMenu": ("navigation", _("Settings")),
@@ -189,6 +218,7 @@ DIALOG_NAMES = {
     "http_desc_component": _("HTTP access"),
     "popup_https_desc": _("HTTPS access"),
     PASSWORD_DIALOG: _("Change router login details"),
+    CLIENT_LIST_DIALOG: _("Client list"),
 }
 QIS_PATH = "/QIS_wizard.htm"
 LOGIN_PATH = "/Main_Login.asp"
@@ -196,6 +226,7 @@ ACTIVE_DIALOGS = {
     QIS_PATH: ("popup_https_desc", "http_desc_component"),
     LOGIN_PATH: ("popup_https_desc", "http_desc_component"),
     "/Advanced_System_Content.asp": (PASSWORD_DIALOG,),
+    DASHBOARD_PATH: (CLIENT_LIST_DIALOG,),
 }
 WIRELESS_PROFESSIONAL_PATH = "/Advanced_WAdvanced_Content.asp"
 POWER_SLIDER_CLASS = "ui-slider-handle"
@@ -254,11 +285,14 @@ VIRTUAL_TAB_CLASSES = {
     "/SDN.asp": ("profile_item_container", "item_text_container", "subtab_item", "title_cntr", "icon_switch",
                  "checkbox_option", "switch_text_item", "custom_select_container", "icon_eye", "qrcode_btn",
                  "btn_container", "del_btn"),
-    "/GameDashboard.asp": ("gameImage", "switch", "scheme_bg", "schedule"),
+    DASHBOARD_PATH: ("gameImage", "switch", "scheme_bg", "schedule", "close_btn"),
+    OPEN_NAT_PATH: ("game-profile", "button-container", "cancel-button-padding",
+                    "switch-button-container", "control-description"),
     "/light_effect/light_effect.html": ("switch", "scheme_bg", "schedule"),
     "/Advanced_System_Content.asp": ("icon_eye_close", "icon_eye_open"),
 }
 VIRTUAL_TAB_IDS = {
+    NETWORK_MAP_PATH: ("iconRouter",),
     QIS_PATH: ("welcome_button",),
     LOGIN_PATH: ("reCaptcha",),
     "/Advanced_System_Content.asp": ("show_pass_1",),
@@ -653,6 +687,49 @@ def hide_repeated_game_thumbnails(parts):
                     parts[start + index] = ""
 
 
+def port_forwarding_track_offset(colors):
+    # The firmware's 38px track leaves 23px of gray/orange beside a 15px white thumb.
+    runs = []
+    start = 0
+    for color, group in groupby(colors):
+        length = sum(1 for _ in group)
+        runs.append((color, start, length))
+        start += length
+    matches = []
+    for index, (first, left, first_size) in enumerate(runs):
+        if first not in (0xFFFFFF, 0xE64100):
+            continue
+        for second, right, second_size in runs[index + 1:index + 6]:
+            # At a fractional zoom the browser blends a few pixels between the thumb and track.
+            if right - left - first_size > 4:
+                break
+            if (first, second) == (0xFFFFFF, 0x717171):
+                track, track_size, thumb_size = right, second_size, first_size
+            elif (first, second) == (0xE64100, 0xFFFFFF):
+                track, track_size, thumb_size = left, first_size, second_size
+            else:
+                continue
+            if 5 <= thumb_size <= 75 and 1.15 <= track_size / thumb_size <= 1.95:
+                matches.append(track + track_size // 2)
+            break
+    return matches[0] if len(matches) == 1 else None
+
+
+class RouterPageHeading(browseMode.TextInfoQuickNavItem):
+    def __init__(self, item_type, document, position, title):
+        super().__init__(item_type, document, position)
+        self.title = title
+
+    @property
+    def label(self):
+        return self.title
+
+    def report(self, readUnit=None):
+        import ui
+
+        ui.message(_("{title}, heading level 1").format(title=self.title))
+
+
 class RouterTextInfo:
     def _getUnitOffsets(self, unit, offset):
         start, end = super()._getUnitOffsets(unit, offset)
@@ -668,10 +745,12 @@ class RouterTextInfo:
         ]
         menu = any(field.get(ID) in MENU_LANDMARK_IDS for field in fields)
         games = controller.path == "/GameDashboard.asp" and any(field.get(ID) == "gameList" for field in fields)
-        if not menu and not games:
+        if not menu and not games and controller.path not in (NETWORK_MAP_PATH, AIMESH_PATH, DASHBOARD_PATH):
             return start, end
         for field in fields:
-            if not ((menu and is_menu_entry(field)) or (games and is_game_tile(field))):
+            if not ((menu and is_menu_entry(field)) or (games and is_game_tile(field))
+                    or field.get("_asusRouterClientList") or field.get("_asusRouterMapLink")
+                    or (controller.path == AIMESH_PATH and field.get("_asusRouterPageAction"))):
                 continue
             try:
                 entry_start, entry_end = self._getOffsetsFromFieldIdentifier(
@@ -710,7 +789,34 @@ class RouterTextInfo:
                     parts[indexes[0]] = name
                     for index in indexes[1:]:
                         parts[index] = ""
+        if controller.path == NETWORK_MAP_PATH:
+            for start, end, field in control_ranges(parts, lambda field: field.get("_asusRouterMapLink")):
+                indexes = text_indexes(parts, start + 1, end)
+                if indexes and joined_text(parts, indexes).casefold() in MAP_CARD_CAPTIONS:
+                    parts[indexes[0]] = field["name"]
+                    for index in indexes[1:]:
+                        parts[index] = ""
+                    field.pop("name", None)
+        page_heading = PAGE_HEADINGS.get(controller.path)
+        if page_heading:
+            anchor, title = page_heading
+            for index, part in enumerate(parts):
+                if (isinstance(part, textInfos.FieldCommand) and part.command == "controlStart"
+                        and part.field.get(ID) == anchor and part.field.get("_startOfNode") in (True, "1")):
+                    header = textInfos.ControlField(role=Role.HEADING, states=set(), level="1",
+                                                   _startOfNode=True, _endOfNode=True)
+                    parts[index:index] = [
+                        textInfos.FieldCommand("controlStart", header), title, textInfos.FieldCommand("controlEnd", header),
+                    ]
+                    break
         if controller.path == "/GameDashboard.asp":
+            for start, end, field in control_ranges(parts, lambda field: field.get("_asusRouterClientList")):
+                indexes = text_indexes(parts, start + 1, end)
+                count = joined_text(parts, indexes)
+                if count and indexes:
+                    parts[indexes[0]] = f"{field.pop('name')}, {count}"
+                    for index in indexes[1:]:
+                        parts[index] = ""
             hide_repeated_game_thumbnails(parts)
         if controller.path == "/Advanced_Wireless_Content.asp":
             for identifier, caption in WIFI_CHANNEL_FIELDS.items():
@@ -771,6 +877,8 @@ class RouterTextInfo:
         element_id = attrs.get(ID, "")
         style = attrs.get(CLASS, "").split()
         role = attrs["role"]
+        if controller.page_control(attrs, element_id, style, role):
+            return attrs
         if (role == Role.LABEL and attrs.get(TAG) == "label" and not attrs.get("isHidden")
                 and State.INVISIBLE not in attrs["states"] and controller.path in (QIS_PATH, LOGIN_PATH)
                 and controller.field_inside(attrs, HTTPS_DIALOGS)
@@ -914,6 +1022,7 @@ class RouterNavigation:
         self.buffer = buffer
         self.scope = scope
         self.browser = browser
+        self.client_list_opener_id = None
         self.path = urlsplit(buffer.documentConstantIdentifier).path
         if self.path == "/SDN/sdn.html":
             self.path = "/SDN.asp"
@@ -984,6 +1093,140 @@ class RouterNavigation:
             pass
         return False
 
+    def page_control(self, field, identifier, classes, role):
+        page = self.path
+        if role == Role.DOCUMENT and page in (NETWORK_MAP_PATH, AIMESH_PATH, OPEN_NAT_PATH, DASHBOARD_PATH):
+            field["states"].discard(State.CLICKABLE)
+            field.pop(CLICK, None)
+        if page == NETWORK_MAP_PATH:
+            if identifier in MAP_CARD_WRAPPERS + MAP_CARD_ICONS:
+                clicked = field["states"]
+                clicked.difference_update((State.CLICKABLE, State.FOCUSABLE))
+                field.pop(CLICK, None)
+                if identifier in ("clientsContainer", "ameshContainer", *MAP_CARD_ICONS):
+                    field.update(role=Role.SECTION)
+                return True
+            if role == Role.LINK:
+                name = None
+                if identifier == "clientStatusLink":
+                    name = _("AiMesh details") if self.field_inside(field, {"ameshContainer"}) else _("List of devices on the network")
+                elif not identifier and self.field_inside(field, MAP_INTERNET_CELLS):
+                    name = _("Internet connection details")
+                if name:
+                    field.update(name=name, _asusRouterMapLink=True)
+                    field["states"].discard(State.CLICKABLE)
+                    return True
+        elif page == AIMESH_PATH and identifier == "jstree":
+            field["states"].discard(State.CLICKABLE)
+            field.pop(CLICK, None)
+            return True
+        elif (page == AIMESH_PATH and field.get(TAG) == "span" and CLICK in field
+              and self.field_inside(field, class_name="aimesh_tab")):
+            field["states"].discard(State.CLICKABLE)
+            field.update(role=Role.TAB, _asusRouterType="button", _asusRouterPageAction=True)
+            return True
+        elif page == OPEN_NAT_PATH:
+            if identifier == "PF_switch" and role == Role.CHECKBOX:
+                field.update(role=Role.SWITCH, name=_("Port forwarding"))
+                return True
+            if "switch-button-container" in classes and not self.has_visible_checkbox("PF_switch"):
+                field["states"].discard(State.CLICKABLE)
+                field.pop(CLICK, None)
+                field.update(role=Role.BUTTON, name=_("Toggle port forwarding"), _asusRouterType="button",
+                             _asusRouterPageAction=True, _asusRouterPointerAction=True)
+                return True
+            if role == Role.LABEL and self.field_inside(field, class_name="switch-button-container"):
+                field["states"].discard(State.CLICKABLE)
+                field.pop(CLICK, None)
+                return True
+            if "control-description" in classes and not self.has_visible_checkbox("PF_switch"):
+                switches = self.buffer._iterNodesByAttribs(
+                    {CLASS: [VBufStorage_findMatch_word("switch-button-container")]}, "next", None, "button",
+                )
+                if next(switches, None) is None:
+                    field.update(role=Role.BUTTON, name=_("Toggle port forwarding"), _asusRouterType="button",
+                                 _asusRouterPageAction=True, _asusRouterForwardingCaption=True)
+                    return True
+        elif page == DASHBOARD_PATH:
+            if not identifier and CLICK in field and role in GENERIC_ACTION_ROLES and self.is_client_list_opener(field):
+                field["states"].discard(State.CLICKABLE)
+                field.update(role=Role.BUTTON, name=_("Open client list"), _asusRouterType="button",
+                             _asusRouterPageAction=True, _asusRouterClientList=True)
+                return True
+            if "close_btn" in classes and self.field_inside(field, {CLIENT_LIST_DIALOG}):
+                field["states"].discard(State.CLICKABLE)
+                field.update(role=Role.BUTTON, name=_("Close client list"), _asusRouterType="button",
+                             _asusRouterPointerAction=True)
+                return True
+
+        section = PAGE_LANDMARKS.get(page, {}).get(identifier)
+        if section:
+            field.update(role=Role.LANDMARK, landmark=section[0], name=section[1], _asusRouterType="landmark")
+            return True
+
+        level = self.page_heading_level(field, identifier, classes)
+        if level:
+            field["states"].discard(State.CLICKABLE)
+            field.pop(CLICK, None)
+            field.update(role=Role.HEADING, level=str(level), _asusRouterType="heading")
+            return True
+        return False
+
+    def is_client_list_opener(self, field):
+        identifier = (field.get("controlIdentifier_docHandle"), field.get("controlIdentifier_ID"))
+        if None in identifier:
+            return False
+        if self.client_list_opener_id is not None:
+            return identifier == self.client_list_opener_id
+        try:
+            control = self.object_for_field(field)
+            if control is None:
+                return False
+            count = self.item_for_identifier("client_count")
+            if count is not None and count.obj.parent == control:
+                self.client_list_opener_id = identifier
+                return True
+            if not self.field_inside(field, {"FormTitle"}):
+                return False
+            # Firefox can flatten the inline client_count span into the button's text.
+            info = self.standard_text_info(self.buffer, control)
+            if re.fullmatch(r"\s*\d+\s*online\s*", info.text, re.IGNORECASE):
+                self.client_list_opener_id = identifier
+                return True
+        except (AttributeError, COMError, LookupError):
+            pass
+        return False
+
+    def page_heading_level(self, field, identifier, classes):
+        if self.path == NETWORK_MAP_PATH:
+            if identifier == "statusTitle_NM" or "division-block" in classes and self.field_inside(
+                field, {"cpu_field", "ram_field", "phy_ports"},
+            ):
+                return 2 if identifier == "statusTitle_NM" else 3
+        if self.path == AIMESH_PATH and "left" in classes and self.field_inside(field, {"client_block"}):
+            return 2
+        if self.path == OPEN_NAT_PATH:
+            if "new-g-p-title" in classes:
+                return 2
+            if "title-content" in classes:
+                return 2 if self.field_inside(field, {"emptyTable"}, class_name="emptyTable") else 1
+        if self.path == DASHBOARD_PATH and "modal-title" in classes and self.field_inside(field, {CLIENT_LIST_DIALOG}):
+            return 2
+        return None
+
+    def page_heading(self, node_type, direction, position):
+        anchor, title = PAGE_HEADINGS[self.path]
+        item = self.item_for_identifier(anchor)
+        if item is None:
+            return None
+        start = item.textInfo.copy()
+        start.collapse()
+        if position is not None:
+            comparison = start.compareEndPoints(position, "startToStart")
+            if comparison * (1 if direction == "next" else -1) <= 0:
+                return None
+        return RouterPageHeading(node_type, self.buffer, start, title)
+
     def item_for_identifier(self, identifier):
         return next(self.buffer._iterNodesByAttribs({ID: [identifier]}, "next", None, "field"), None)
 
@@ -1047,12 +1290,19 @@ class RouterNavigation:
             attrs = [{ID: identifiers}, {CLICK: [VBufStorage_findMatch_notEmpty]}]
             if self.path in (QIS_PATH, LOGIN_PATH):
                 attrs.append({TAG: ["label"]})
+            if self.path == DASHBOARD_PATH:
+                attrs.append({CLASS: [VBufStorage_findMatch_word("close_btn")]})
+            elif self.path == OPEN_NAT_PATH:
+                attrs.append({CLASS: [VBufStorage_findMatch_word("switch-button-container"),
+                                      VBufStorage_findMatch_word("control-description")]})
             if node_type == "formField" and self.path == WIRELESS_PROFESSIONAL_PATH:
                 attrs.append({CLASS: [VBufStorage_findMatch_word(POWER_SLIDER_CLASS)]})
         elif node_type == "landmark":
-            attrs = {ID: list(LANDMARKS)}
-        elif node_type == "heading" or node_type in ("heading1", "heading2"):
-            attrs = [{CLASS: [VBufStorage_findMatch_word(value) for value in HEADING_LEVELS]}, {ID: list(HEADING_IDS)}]
+            attrs = {ID: [*LANDMARKS, *PAGE_LANDMARKS.get(self.path, ())]}
+        elif node_type == "heading" or node_type in ("heading1", "heading2", "heading3"):
+            classes = (*HEADING_LEVELS, *PAGE_HEADING_CLASSES.get(self.path, ()))
+            identifiers = (*HEADING_IDS, "statusTitle_NM") if self.path == NETWORK_MAP_PATH else tuple(HEADING_IDS)
+            attrs = [{CLASS: [VBufStorage_findMatch_word(value) for value in classes]}, {ID: list(identifiers)}]
             if self.path == "/SDN.asp":
                 attrs[0][CLASS].append(VBufStorage_findMatch_word("title_text"))
             elif self.path in ("/GameDashboard.asp", "/light_effect/light_effect.html"):
@@ -1073,10 +1323,15 @@ class RouterNavigation:
     def iter_nodes(self, nodeType, direction="next", pos=None):
         standard = self.standard_nodes(nodeType, direction, pos)
         if not self.is_attached or direction == "up" or nodeType not in (
-            "link", "unvisitedLink", "button", "formField", "heading", "heading1", "heading2", "landmark"
+            "link", "unvisitedLink", "button", "formField", "heading", "heading1", "heading2", "heading3", "landmark"
         ):
             return standard
-        return browseMode.mergeQuickNavItemIterators((standard, self._router_items(nodeType, direction, pos)), direction)
+        items = [standard, self._router_items(nodeType, direction, pos)]
+        if self.path in PAGE_HEADINGS and nodeType in ("heading", "heading1"):
+            heading = self.page_heading(nodeType, direction, pos)
+            if heading is not None:
+                items.append(iter((heading,)))
+        return browseMode.mergeQuickNavItemIterators(items, direction)
 
     def tab_override(self, direction):
         if not self.is_attached:
@@ -1151,12 +1406,16 @@ class RouterNavigation:
                 dialog_field = dialog.textInfo._getControlFieldAttribs(*dialog.vbufFieldIdentifier)
                 if dialog_field.get("isHidden") or State.INVISIBLE in dialog_field["states"]:
                     continue
+                if identifier == CLIENT_LIST_DIALOG and direction == "next" and self.tab_from_client_list_title(caret):
+                    return True
                 start = dialog.textInfo.copy()
                 start.collapse()
                 native = self.standard_nodes("focusable", "next", start)
                 queries = [{CLICK: [VBufStorage_findMatch_notEmpty]}]
                 if identifier in HTTPS_DIALOGS:
                     queries.append({TAG: ["label"]})
+                elif identifier == CLIENT_LIST_DIALOG:
+                    queries.append({CLASS: [VBufStorage_findMatch_word("close_btn")]})
                 actions = self.buffer._iterNodesByAttribs(queries, "next", start, "button")
                 controls = {}
                 for item in browseMode.mergeQuickNavItemIterators((native, actions)):
@@ -1192,10 +1451,31 @@ class RouterNavigation:
                 continue
         return False
 
+    def tab_from_client_list_title(self, caret):
+        cursor = caret.copy()
+        cursor.expand(textInfos.UNIT_CHARACTER)
+        if not any(
+            isinstance(part, textInfos.FieldCommand) and part.command == "controlStart"
+            and part.field["role"] == Role.HEADING and "modal-title" in part.field.get(CLASS, "").split()
+            for part in cursor.getTextWithFields()
+        ):
+            return False
+        buttons = self.buffer._iterNodesByAttribs(
+            {CLASS: [VBufStorage_findMatch_word("close_btn")]}, "next", None, "button",
+        )
+        for button in buttons:
+            field = button.textInfo._getControlFieldAttribs(*button.vbufFieldIdentifier)
+            if field.get("_asusRouterPointerAction") and self.field_inside(field, {CLIENT_LIST_DIALOG}):
+                button.moveTo()
+                button.report()
+                return True
+        return False
+
     def is_virtual_tab_control(self, field):
         if field.get("_asusRouterType") != "button":
             return False
-        if (field.get("_asusRouterChart") or field.get(ID) in VIRTUAL_TAB_IDS.get(self.path, ())
+        if (field.get("_asusRouterChart") or field.get("_asusRouterPageAction")
+                or field.get(ID) in VIRTUAL_TAB_IDS.get(self.path, ())
                 or field.get(ID) in PAGE_ACTION_NAMES.get(self.path, {})):
             return True
         styles = field.get(CLASS, "").split()
@@ -1221,6 +1501,10 @@ class RouterNavigation:
             queries.append({CLASS: [VBufStorage_findMatch_word(style) for style in styles]})
         if identifiers:
             queries.append({ID: list(identifiers)})
+        if self.path == DASHBOARD_PATH:
+            queries.append({CLICK: [VBufStorage_findMatch_notEmpty]})
+        elif self.path == AIMESH_PATH:
+            queries.append({TAG: ["span"], CLICK: [VBufStorage_findMatch_notEmpty]})
         if not queries and not include_menu:
             return False
         current = caret.copy()
@@ -1388,7 +1672,7 @@ class RouterNavigation:
             if not isinstance(field, textInfos.FieldCommand) or field.command != "controlStart":
                 continue
             attrs = field.field
-            if attrs.get("_asusRouterType") not in ("link", "button"):
+            if attrs.get("_asusRouterType") not in ("link", "button") and not attrs.get("_asusRouterMapLink"):
                 continue
             if State.UNAVAILABLE not in attrs["states"]:
                 if attrs.get("_asusRouterChart"):
@@ -1398,8 +1682,13 @@ class RouterNavigation:
                     return
                 candidate = self.object_for_field(attrs)
                 if candidate is not None:
-                    if attrs.get("_asusRouterHttpsLabel") and CLICK not in attrs:
-                        self.click_visible_label(candidate)
+                    if attrs.get("_asusRouterForwardingCaption"):
+                        if not self.click_port_forwarding_switch(candidate):
+                            import ui
+
+                            ui.message(_("Could not locate the port forwarding switch."))
+                    elif (attrs.get("_asusRouterHttpsLabel") or attrs.get("_asusRouterPointerAction")) and CLICK not in attrs:
+                        self.click_visible_control(candidate)
                     elif attrs.get(ID) == "hue_bar":
                         import wx
                         from .aura import show_hue_dialog
@@ -1407,6 +1696,10 @@ class RouterNavigation:
                         wx.CallAfter(show_hue_dialog, self.buffer, candidate)
                     else:
                         self.buffer._activateNVDAObject(candidate)
+                        if attrs.get("_asusRouterClientList"):
+                            import wx
+
+                            wx.CallLater(120, self.focus_client_list, 30)
                         if self.path == QIS_PATH and QIS_SUBMIT_CLASSES.intersection(attrs.get(CLASS, "").split()):
                             import wx
 
@@ -1414,19 +1707,43 @@ class RouterNavigation:
             return
         self.standard_activate(obj=obj, info=info)
 
-    def click_visible_label(self, label):
+    def focus_client_list(self, attempts):
+        if not self.is_attached or api.getFocusObject().treeInterceptor is not self.buffer:
+            return
+        dialog = self.item_for_identifier(CLIENT_LIST_DIALOG)
+        if dialog is not None:
+            caret = self.buffer.makeTextInfo(textInfos.POSITION_CARET)
+            if (caret.compareEndPoints(dialog.textInfo, "startToStart") >= 0
+                    and caret.compareEndPoints(dialog.textInfo, "startToEnd") < 0):
+                return
+            titles = self.buffer._iterNodesByAttribs(
+                {CLASS: [VBufStorage_findMatch_word("modal-title")]}, "next", None, "heading",
+            )
+            for title in titles:
+                if title.textInfo.compareEndPoints(dialog.textInfo, "startToEnd") >= 0:
+                    break
+                if title.textInfo.compareEndPoints(dialog.textInfo, "startToStart") >= 0:
+                    title.moveTo()
+                    title.report()
+                    return
+        if attempts:
+            import wx
+
+            wx.CallLater(120, self.focus_client_list, attempts - 1)
+
+    def click_visible_control(self, control):
         if api.getFocusObject().treeInterceptor is not self.buffer:
             return
         import mouseHandler
         import winUser
 
         try:
-            bounds = label.location
+            bounds = control.location
             if not bounds or bounds.width <= 0 or bounds.height <= 0:
                 return
             x, y = bounds.center
             hit = api.getDesktopObject().objectFromPoint(x, y)
-            if not any(node == label for node in islice(parents(hit), 12)):
+            if not any(node == control for node in islice(parents(hit), 12)):
                 return
             previous = winUser.getCursorPos()
             try:
@@ -1436,6 +1753,40 @@ class RouterNavigation:
                 winUser.setCursorPos(*previous)
         except (AttributeError, COMError, RuntimeError, TypeError):
             pass
+
+    def click_port_forwarding_switch(self, caption):
+        if api.getFocusObject().treeInterceptor is not self.buffer:
+            return False
+        import mouseHandler
+        import screenBitmap
+        import winUser
+        from .vpn_state import hits_switch
+
+        try:
+            bounds = caption.location
+            row = caption.parent
+            if not bounds or row is None or row.role == Role.DOCUMENT or not row.location:
+                return False
+            left = bounds.left + bounds.width
+            width = min(210, row.location.left + row.location.width - left)
+            if width < 15:
+                return False
+            y = bounds.top + bounds.height // 2
+            pixels = bytes(screenBitmap.ScreenBitmap(width, 1).captureImage(left, y, width, 1))
+            colors = ((red << 16) | (green << 8) | blue
+                      for blue, green, red in zip(pixels[0::4], pixels[1::4], pixels[2::4]))
+            offset = port_forwarding_track_offset(colors)
+            if offset is None or not hits_switch(api.getDesktopObject(), row, left + offset, y):
+                return False
+            previous = winUser.getCursorPos()
+            try:
+                winUser.setCursorPos(left + offset, y)
+                mouseHandler.doPrimaryClick()
+            finally:
+                winUser.setCursorPos(*previous)
+            return True
+        except (AttributeError, COMError, OSError, RuntimeError, TypeError):
+            return False
 
 
 @lru_cache(maxsize=2)

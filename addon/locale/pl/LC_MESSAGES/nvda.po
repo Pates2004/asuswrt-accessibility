@@ -713,3 +713,36 @@ msgstr "Skala pionowa wykresu"
 
 msgid "Maximum scale value"
 msgstr "Maksymalna wartość skali"
+
+msgid "Network map"
+msgstr "Mapa sieci"
+
+msgid "Dashboard"
+msgstr "Pulpit nawigacyjny"
+
+msgid "VPN servers"
+msgstr "Serwery VPN"
+
+msgid "AiMesh topology"
+msgstr "Topologia AiMesh"
+
+msgid "AiMesh system settings"
+msgstr "Ustawienia systemowe AiMesh"
+
+msgid "Client list"
+msgstr "Lista klientów"
+
+msgid "Open client list"
+msgstr "Otwórz listę klientów"
+
+msgid "Close client list"
+msgstr "Zamknij listę klientów"
+
+msgid "Toggle port forwarding"
+msgstr "Przełącz przekierowanie portów"
+
+msgid "Could not locate the port forwarding switch."
+msgstr "Nie udało się odnaleźć przełącznika przekierowania portów."
+
+msgid "{title}, heading level 1"
+msgstr "{title}, nagłówek poziomu 1"
