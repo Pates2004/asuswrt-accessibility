@@ -18,7 +18,7 @@ An NVDA add-on for navigating the [ASUSWRT](https://www.asus.com/content/asuswrt
 - **Automatically enable accessibility in supported browsers** is checked by default and covers all browsers with compatible NVDA browse mode. Clear it to select Chrome, Firefox, or Edge under **Browsers in manual mode**. The add-on remembers your choices. **Open ASUS router interface** uses the first address. It opens the Windows default browser in automatic mode or the first selected, installed browser in manual mode.
 - **Menu link names** offers add-on names, ASUSWRT names, or both when different. NVDA reads the router's caption when the add-on has no name for an item.
 - **Show router menu groups as headings** includes General and Advanced Settings when you navigate by heading with `H` or open the headings list. By default, the captions are read as plain text. Page headings, including the dashboard, remain available in either mode.
-- **Prevent unexpected reading cursor movement** keeps your place in Aura RGB when dashboard updates shift that section in the NVDA document. This option is on by default.
+- **Prevent unexpected reading cursor movement** keeps your place on ASUSWRT pages when updates shift unchanged content. It also ignores repeated focus on the previous button or link while you are reading and have made no new input. The option is on by default. Tab, dialogs, and form focus work as usual.
 - To assign a shortcut, open **Preferences → Input Gestures → ASUSWRT Accessibility**, select **Opens ASUSWRT Accessibility settings**, and choose **Add**. The command starts without a shortcut.
 
 ## Navigating the router

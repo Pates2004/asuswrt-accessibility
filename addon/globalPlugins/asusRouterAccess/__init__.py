@@ -8,6 +8,7 @@ import globalPluginHandler
 import gui
 from gui import guiHelper
 from gui.settingsDialogs import NVDASettingsDialog, SettingsPanel
+from inputCore import decide_executeGesture
 from scriptHandler import script
 import ui
 import wx
@@ -21,6 +22,7 @@ from .navigation import (
     router_overlay_class,
     update_focused_document,
 )
+from .reading_cursor import note_gesture
 
 
 addonHandler.initTranslation()
@@ -174,8 +176,10 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
             "protectReadingCursor": "boolean(default=True)",
         }
         NVDASettingsDialog.categoryClasses.append(RouterSettingsPanel)
+        decide_executeGesture.register(note_gesture)
 
     def terminate(self):
+        decide_executeGesture.unregister(note_gesture)
         detach_router_documents()
         NVDASettingsDialog.categoryClasses.remove(RouterSettingsPanel)
         super().terminate()

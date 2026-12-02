@@ -19,6 +19,7 @@ from virtualBuffers.gecko_ia2 import Gecko_ia2
 
 from .address import configured_addresses, is_router_document
 from .charts import CHARTS, chart_anchor_title, show_chart
+from .reading_cursor import ReadingCursor
 from .vpn_state import VPN_SERVER_PATH, VPN_SWITCH_CLASS, visible_switch_state
 
 
@@ -45,7 +46,6 @@ AIMESH_PATH = "/AiMesh.asp"
 OPEN_NAT_PATH = "/GameProfile.asp"
 DASHBOARD_PATH = "/GameDashboard.asp"
 CLIENT_LIST_DIALOG = "clientlist_modal"
-AURA_FRAME_ID = "light_effect_iframe"
 PAGE_HEADINGS = {
     NETWORK_MAP_PATH: ("NM_table_div", _("Network map")),
     AIMESH_PATH: ("FormTitle", "AiMesh"),
@@ -755,16 +755,16 @@ class RouterPageHeading(browseMode.TextInfoQuickNavItem):
 class RouterTextInfo:
     def updateSelection(self):
         super().updateSelection()
-        self.remember_dashboard_cursor()
+        self.remember_reading_cursor()
 
     def updateCaret(self):
         super().updateCaret()
-        self.remember_dashboard_cursor()
+        self.remember_reading_cursor()
 
-    def remember_dashboard_cursor(self):
+    def remember_reading_cursor(self):
         controller = getattr(self.obj, "asus_router_navigation", None)
-        if controller and controller.path == DASHBOARD_PATH:
-            controller.remember_aura_position(self)
+        if controller:
+            controller.reading_cursor.remember(self)
 
     def _getUnitOffsets(self, unit, offset):
         start, end = super()._getUnitOffsets(unit, offset)
@@ -1084,11 +1084,14 @@ class RouterNavigation:
         buffer._tabOverride = self.tab_override
         self.standard_alternative_script = buffer.getAlternativeScript
         buffer.getAlternativeScript = self.alternative_tab_script
-        self.aura_position = None
-        self.standard_handle_update = None
-        if self.path == DASHBOARD_PATH and hasattr(buffer, "_handleUpdate"):
-            self.standard_handle_update = buffer._handleUpdate
-            buffer._handleUpdate = self.handle_dashboard_update
+        self.reading_cursor = ReadingCursor(buffer, self.standard_text_info, self.cursor_protection_enabled,
+                                            ACTIVE_DIALOGS.get(self.path, ()))
+        self.standard_handle_update = getattr(buffer, "_handleUpdate", None)
+        if self.standard_handle_update is not None:
+            buffer._handleUpdate = self.handle_buffer_update
+        self.standard_ignore_focus = getattr(buffer, "_shouldIgnoreFocus", None)
+        if self.standard_ignore_focus is not None:
+            buffer._shouldIgnoreFocus = self.should_ignore_focus
         ROUTER_NAVIGATIONS.add(self)
 
     @property
@@ -1107,65 +1110,32 @@ class RouterNavigation:
             buffer._tabOverride = self.standard_tab
         if buffer.getAlternativeScript == self.alternative_tab_script:
             buffer.getAlternativeScript = self.standard_alternative_script
-        if self.standard_handle_update is not None and buffer._handleUpdate == self.handle_dashboard_update:
+        if self.standard_handle_update is not None and buffer._handleUpdate == self.handle_buffer_update:
             buffer._handleUpdate = self.standard_handle_update
+        if self.standard_ignore_focus is not None and buffer._shouldIgnoreFocus == self.should_ignore_focus:
+            buffer._shouldIgnoreFocus = self.standard_ignore_focus
+        self.reading_cursor.clear()
         if self.is_attached:
             del buffer.asus_router_navigation
             del buffer.router_is_login
         ROUTER_NAVIGATIONS.discard(self)
 
-    def remember_aura_position(self, info):
-        self.aura_position = None
-        if (not self.is_attached or not self.buffer.isReady or not info.isCollapsed or self.buffer.passThrough
-                or not config.conf[SETTINGS].get("protectReadingCursor", True)):
-            return
-        try:
-            item = self.item_for_identifier(AURA_FRAME_ID)
-            if item is None:
-                return
-            region = item.textInfo
-            length = region._endOffset - region._startOffset
-            relative = info._startOffset - region._startOffset
-            if 0 <= relative < length <= 4096:
-                self.aura_position = (item.vbufFieldIdentifier, region._startOffset, relative, region.text)
-        except (AttributeError, COMError, LookupError, TypeError, ValueError):
-            pass
+    def cursor_protection_enabled(self):
+        return (self.is_attached and self.buffer.isReady and not self.buffer.passThrough
+                and config.conf[SETTINGS].get("protectReadingCursor", True))
 
-    def handle_dashboard_update(self):
+    def handle_buffer_update(self):
         try:
-            self.restore_aura_position()
+            self.reading_cursor.restore_after_update()
         finally:
             self.standard_handle_update()
 
-    def restore_aura_position(self):
-        saved = self.aura_position
-        if saved is None or not self.is_attached or not self.buffer.isReady:
-            return
-        if (self.buffer.passThrough or not config.conf[SETTINGS].get("protectReadingCursor", True)
-                or api.getFocusObject().treeInterceptor is not self.buffer):
-            self.aura_position = None
-            return
-        identifier, old_start, relative, original_text = saved
-        try:
-            base = self.standard_text_info(self.buffer, textInfos.POSITION_SELECTION)
-            start, end = base._getOffsetsFromFieldIdentifier(*identifier)
-            target = start + relative
-            if not base.isCollapsed or target >= end:
-                self.aura_position = None
-                return
-            if start == old_start:
-                return
-            # Only rebase if the same frame and contents moved together in the buffer.
-            region = self.standard_text_info(self.buffer, textInfos.offsets.Offsets(start, end))
-            if region.text != original_text:
-                self.aura_position = None
-                return
-            if base._startOffset != target:
-                caret = self.standard_text_info(self.buffer, textInfos.offsets.Offsets(target, target))
-                caret.updateSelection()
-            self.aura_position = (identifier, start, relative, original_text)
-        except (AttributeError, COMError, LookupError, TypeError, ValueError):
-            self.aura_position = None
+    def should_ignore_focus(self, obj):
+        if self.standard_ignore_focus(obj) or self.reading_cursor.ignore_refocus(obj):
+            return True
+        self.reading_cursor.clear()
+        self.reading_cursor.observe_focus(obj)
+        return False
 
     def object_for_field(self, attrs):
         try:
@@ -1519,6 +1489,7 @@ class RouterNavigation:
     def tab_override(self, direction):
         if not self.is_attached:
             return self.standard_tab(direction)
+        self.reading_cursor.clear()
         if not self.buffer.passThrough:
             caret = self.buffer.makeTextInfo(textInfos.POSITION_CARET)
             if self.tab_in_dialog(direction, caret):
@@ -1854,6 +1825,7 @@ class RouterNavigation:
     def activate_position(self, obj=None, info=None):
         if not self.is_attached:
             return self.standard_activate(obj=obj, info=info)
+        self.reading_cursor.clear()
         probe = info.copy() if info is not None else self.buffer.makeTextInfo(textInfos.POSITION_CARET)
         probe.collapse()
         probe.expand(textInfos.UNIT_CHARACTER)
@@ -2009,6 +1981,7 @@ def update_focused_document(obj, addresses, protocol_mode="both", browsers=None)
             ):
                 return
             controller = buffer.asus_router_navigation = RouterNavigation(buffer, scope, browser)
+            controller.reading_cursor.observe_focus(obj)
             log.info("ASUS Router Access enabled in %s", browser)
         else:
             controller.scope = scope
