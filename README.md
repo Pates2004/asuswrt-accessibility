@@ -2,7 +2,13 @@
 
 [English](README.en.md)
 
-Dodatek NVDA ułatwiający obsługę panelu [ASUSWRT](https://www.asus.com/content/asuswrt/) klawiaturą i czytnikiem ekranu. Powstał dla ASUS ROG Strix GS-BE7200 z polskim interfejsem. Obsługuje Firefox, Chrome i Edge. Próby z działającym NVDA obejmowały Firefox i Chrome.
+Dodatek NVDA ułatwiający obsługę panelu [ASUSWRT](https://www.asus.com/content/asuswrt/) klawiaturą i czytnikiem ekranu. Obsługuje Firefox, Chrome i Edge.
+
+## Zgodność z routerami
+
+Dodatek opracowano i testowano na routerze **ASUS ROG Strix GS-BE7200**. Testy z NVDA obejmowały Firefox i Chrome.
+
+Dodatek powinien działać także na innych routerach z ASUSWRT, jeśli ich panel ma podobną strukturę menu i formularzy. Zakres obsługi zależy od modelu i wersji firmware'u. Zgodność kolejnych modeli wymaga potwierdzenia na urządzeniu. Jeśli panel ma inny adres, wpisz go w ustawieniach dodatku.
 
 ## Instalacja
 

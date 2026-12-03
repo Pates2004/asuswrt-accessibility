@@ -2,7 +2,13 @@
 
 [Polski](README.md)
 
-An NVDA add-on for navigating the [ASUSWRT](https://www.asus.com/content/asuswrt/) router interface with a keyboard and screen reader. Developed for the ASUS ROG Strix GS-BE7200. Supports Firefox, Chrome, and Edge. Browser tests with NVDA cover Firefox and Chrome.
+An NVDA add-on for navigating the [ASUSWRT](https://www.asus.com/content/asuswrt/) router interface with a keyboard and screen reader. Supports Firefox, Chrome, and Edge.
+
+## Router compatibility
+
+The add-on was developed and tested on the **ASUS ROG Strix GS-BE7200**. Browser tests with NVDA covered Firefox and Chrome.
+
+The add-on should also work on other ASUSWRT routers whose web interfaces use a similar menu and form structure. Feature coverage depends on the model and firmware version. Compatibility with additional models needs testing on those devices. If your router uses a different address, enter it in the add-on settings.
 
 ## Installation
 
