@@ -33,6 +33,7 @@ CLICK = "IAccessibleAction_click"
 SETTINGS = "asusRouterAccess"
 MENU_NAME_MODES = ("addon", "router", "both")
 MENU_LANDMARK_IDS = ("mainMenu", "tabMenu")
+MENU_ENTRY_SUFFIXES = ("_menu", "_tab")
 MENU_GROUP_CLASS = "menu_Split"
 MENU_GROUP_CAPTIONS = frozenset(("general", "advanced settings", "ogólne", "ustawienia zaawansowane"))
 ROUTER_NAVIGATIONS = WeakSet()
@@ -597,7 +598,7 @@ def router_overlay_class(obj, addresses, protocol_mode="both", browsers=None):
 
 def synthetic_action(attrs, login, path):
     element_id = attrs.get(ID, "")
-    if attrs["role"] in GENERIC_ACTION_ROLES and element_id.endswith(("_menu", "_tab")):
+    if attrs["role"] in GENERIC_ACTION_ROLES and element_id.endswith(MENU_ENTRY_SUFFIXES):
         return "link"
     if element_id == "adguard_ad_container_top" and CLICK in attrs and attrs["role"] in GENERIC_ACTION_ROLES:
         return "link"
@@ -620,7 +621,7 @@ def synthetic_action(attrs, login, path):
 
 
 def is_menu_entry(field):
-    return field.get("role") == Role.LINK and field.get(ID, "").endswith(("_menu", "_tab"))
+    return field.get("role") == Role.LINK and field.get(ID, "").endswith(MENU_ENTRY_SUFFIXES)
 
 
 def is_transport_frame(field):
@@ -753,6 +754,8 @@ class RouterPageHeading(browseMode.TextInfoQuickNavItem):
 
 
 class RouterTextInfo:
+    _reading_line_layout = False
+
     def updateSelection(self):
         super().updateSelection()
         self.remember_reading_cursor()
@@ -774,10 +777,15 @@ class RouterTextInfo:
         if controller is None or controller.path in (LOGIN_PATH, QIS_PATH):
             return start, end
         # Keep a complete action together when ASUSWRT splits its caption into layout lines.
-        fields = [
-            part.field for part in self._getFieldsInRange(start, end)
-            if isinstance(part, textInfos.FieldCommand) and part.command == "controlStart"
-        ]
+        previous_layout = self._reading_line_layout
+        self._reading_line_layout = True
+        try:
+            fields = [
+                part.field for part in self._getFieldsInRange(start, end)
+                if isinstance(part, textInfos.FieldCommand) and part.command == "controlStart"
+            ]
+        finally:
+            self._reading_line_layout = previous_layout
         menu = any(field.get(ID) in MENU_LANDMARK_IDS for field in fields)
         games = controller.path == "/GameDashboard.asp" and any(field.get(ID) == "gameList" for field in fields)
         if not menu and not games and controller.path not in (NETWORK_MAP_PATH, AIMESH_PATH, DASHBOARD_PATH):
@@ -927,6 +935,12 @@ class RouterTextInfo:
                 attrs.pop("level", None)
             return attrs
         if controller.page_control(attrs, element_id, style, role):
+            return attrs
+        if self._reading_line_layout and "gameImage" not in style:
+            # Line bounds use menu links and the markers assigned by page_control.
+            # Speech and activation still resolve current states and names separately.
+            if role != Role.BUTTON and synthetic_action(attrs, self.obj.router_is_login, controller.path) == "link":
+                attrs["role"] = Role.LINK
             return attrs
         if (role == Role.LABEL and attrs.get(TAG) == "label" and not attrs.get("isHidden")
                 and State.INVISIBLE not in attrs["states"] and controller.path in (QIS_PATH, LOGIN_PATH)
@@ -1416,7 +1430,7 @@ class RouterNavigation:
                 self.contextual_label_cache[scope] = labels
         return self.contextual_label_cache.get(scope, {}).get(identifier)
 
-    def _router_items(self, node_type, direction, pos):
+    def _router_items(self, node_type, direction, pos, *, menu_links_only=False):
         if node_type in ("link", "unvisitedLink"):
             # A matching container would consume the offset shared with its first link.
             attrs = [{CLICK: [VBufStorage_findMatch_notEmpty]}, {ID: list(LINK_NAMES)}]
@@ -1452,6 +1466,14 @@ class RouterNavigation:
             return
         for item in self.buffer._iterNodesByAttribs(attrs, direction, pos, node_type):
             try:
+                # The Tab menu stream only accepts menu items. Reject other clickables before querying their state.
+                if menu_links_only:
+                    item_info = item.textInfo
+                    bounds = textInfos.offsets.Offsets(item_info._startOffset, item_info._endOffset)
+                    raw_info = self.standard_text_info(self.buffer, bounds)
+                    raw_field = raw_info._getControlFieldAttribs(*item.vbufFieldIdentifier)
+                    if not raw_field.get(ID, "").endswith(MENU_ENTRY_SUFFIXES):
+                        continue
                 field = item.textInfo._getControlFieldAttribs(*item.vbufFieldIdentifier)
             except LookupError:
                 continue
@@ -1669,7 +1691,7 @@ class RouterNavigation:
         current = caret.copy()
         current.expand(textInfos.UNIT_CHARACTER)
         native = self.next_native_tab(direction, caret)
-        candidates = self._router_items("link", direction, caret) if include_menu else iter(())
+        candidates = self._router_items("link", direction, caret, menu_links_only=True) if include_menu else iter(())
         if queries:
             controls = self.buffer._iterNodesByAttribs(queries, direction, caret, "button")
             candidates = browseMode.mergeQuickNavItemIterators((candidates, controls), direction)
