@@ -1691,8 +1691,13 @@ class RouterNavigation:
             except (COMError, LookupError):
                 continue
             if is_virtual_control:
+                # As with line navigation, queue speech before the synchronous browser scroll.
+                in_browse_mode = not self.buffer.passThrough
+                if in_browse_mode:
+                    item.report()
                 item.moveTo()
-                item.report()
+                if not in_browse_mode:
+                    item.report()
                 return True
         return False
 
