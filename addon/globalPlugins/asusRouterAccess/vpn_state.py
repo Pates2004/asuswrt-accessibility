@@ -21,6 +21,23 @@ def classify_switch(colors):
     return on if on != off else None
 
 
+def classify_rog_sprite(colors):
+    left = Counter()
+    right = Counter()
+    for index, color in enumerate(colors):
+        y, x = divmod(index, WIDTH)
+        if 7 <= y < 25:
+            if 8 <= x < 26:
+                left[color] += 1
+            elif 43 <= x < 58:
+                right[color] += 1
+    # The ROG sprite shifts 37 pixels left. Its dark red center moves into
+    # the left sample, and the exposed right sample becomes darker still.
+    on = left[0xD00A2D] >= 100 and right[0x82001C] >= 100
+    off = left[0x82001C] >= 100 and right[0x3F0411] >= 50
+    return on if on != off else None
+
+
 def bitmap_colors(image):
     # ScreenBitmap returns the Windows 32-bit BGRX pixel buffer.
     pixels = bytes(image)
@@ -41,14 +58,14 @@ def hits_switch(desktop, target, x, y):
     return False
 
 
-def visible_switch_state(buffer, target):
+def visible_switch_state(buffer, target, *, classify=classify_switch, graphic=None):
     if target is None or api.getFocusObject().treeInterceptor is not buffer:
         return None
     import screenBitmap
 
     try:
         desktop = api.getDesktopObject()
-        bounds = target.location
+        bounds = (graphic if graphic is not None else target).location
         if not bounds or not (18 <= bounds.width <= 260 and 12 <= bounds.height <= 260):
             return None
         y = bounds.top + bounds.height // 2
@@ -61,6 +78,21 @@ def visible_switch_state(buffer, target):
         image = screenBitmap.ScreenBitmap(WIDTH, HEIGHT).captureImage(bounds.left, top, bounds.width, height)
         if api.getFocusObject().treeInterceptor is not buffer or not hits_switch(desktop, target, bounds.left + bounds.width // 2, y):
             return None
-        return classify_switch(bitmap_colors(image))
+        return classify(bitmap_colors(image))
     except (AttributeError, COMError, OSError, RuntimeError, TypeError):
         return None
+
+
+def find_switch_sprite(target):
+    try:
+        child = target.firstChild
+        for _ in range(3):
+            if child is None:
+                break
+            attributes = child.IA2Attributes
+            if attributes.get("id") == "iphone_switch" and "iphone_switch" in attributes.get("class", "").split():
+                return child
+            child = child.firstChild
+    except (AttributeError, COMError):
+        pass
+    return None

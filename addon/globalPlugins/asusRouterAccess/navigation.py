@@ -19,8 +19,14 @@ from virtualBuffers.gecko_ia2 import Gecko_ia2
 
 from .address import configured_addresses, is_router_document
 from .charts import CHARTS, chart_anchor_title, show_chart
-from .reading_cursor import ReadingCursor
-from .vpn_state import VPN_SERVER_PATH, VPN_SWITCH_CLASS, visible_switch_state
+from .reading_cursor import ReadingCursor, field_identifier
+from .vpn_state import (
+    VPN_SERVER_PATH,
+    VPN_SWITCH_CLASS,
+    classify_rog_sprite,
+    find_switch_sprite,
+    visible_switch_state,
+)
 
 
 addonHandler.initTranslation()
@@ -39,13 +45,19 @@ MENU_GROUP_CAPTIONS = frozenset(("general", "advanced settings", "ogólne", "ust
 ROUTER_NAVIGATIONS = WeakSet()
 HEADING_LEVELS = {
     "formfonttitle": 1, "login-title-desc": 1, "pageTitle": 1, "titleMain": 1,
-    "rog-title": 2, "formfontsubtitle": 2, "profile_setting_title": 2,
+    "rog-title": 2, "formfontsubtitle": 2,
 }
 HEADING_IDS = {"welcomeTitle": 1, "chpass_title": 2}
 NETWORK_MAP_PATH = "/index.asp"
 AIMESH_PATH = "/AiMesh.asp"
 OPEN_NAT_PATH = "/GameProfile.asp"
 DASHBOARD_PATH = "/GameDashboard.asp"
+SDN_PATH = "/SDN.asp"
+SDN_LIST = "profile_list_content"
+SDN_SETTINGS = "profile_setting_container"
+SDN_SECTION_IDS = frozenset(("category_general", "category_adv", "more_config"))
+SDN_TITLE_WRAPPERS = frozenset(("popup_title_container", "profile_setting_title"))
+SDN_TITLE_CLASSES = SDN_TITLE_WRAPPERS | {"title", "title_text"}
 CLIENT_LIST_DIALOG = "clientlist_modal"
 PAGE_HEADINGS = {
     NETWORK_MAP_PATH: ("NM_table_div", _("Network map")),
@@ -55,6 +67,7 @@ PAGE_HEADINGS = {
     "/Advanced_VPNClient_Content.asp": ("FormTitle", "VPN Fusion"),
     "/MLO.asp": ("FormTitle", "MLO"),
     "/adGuard_DNS.asp": ("FormTitle", "AdGuard DNS"),
+    SDN_PATH: ("FormTitle", _("Networks and profiles")),
 }
 PAGE_LANDMARKS = {
     NETWORK_MAP_PATH: {"NM_table_div": ("main", _("Network map"))},
@@ -62,12 +75,14 @@ PAGE_LANDMARKS = {
         "AiMesh_Topology": ("region", _("AiMesh topology")),
         "AiMesh_System_Settings": ("region", _("AiMesh system settings")),
     },
+    SDN_PATH: {SDN_SETTINGS: ("region", _("Network profile settings"))},
 }
 PAGE_HEADING_CLASSES = {
     NETWORK_MAP_PATH: ("division-block",),
     AIMESH_PATH: ("left",),
     OPEN_NAT_PATH: ("title-content", "new-g-p-title"),
     DASHBOARD_PATH: ("modal-title",),
+    SDN_PATH: tuple(sorted(SDN_TITLE_CLASSES)),
 }
 MAP_INTERNET_CELLS = ("single_wan_icon", "primary_wan_icon", "secondary_wan_icon")
 MAP_CARD_WRAPPERS = (*MAP_INTERNET_CELLS, "single_wan_status", "clientsContainer", "ameshContainer")
@@ -112,6 +127,7 @@ ACTION_NAMES = {
     "reCaptcha": _("Refresh CAPTCHA image"),
 }
 PAGE_ACTION_NAMES = {
+    SDN_PATH: {"title_close_btn": _("Close network profile")},
     "/Advanced_WMode_Content.asp": {"pull_arrow": _("Choose a wireless device")},
     "/Advanced_DHCP_Content.asp": {"pull_arrow": _("Choose a device for the DHCP reservation")},
     "/Advanced_GWStaticRoute_Content.asp": {"pull_arrow": _("Choose a device for the route gateway")},
@@ -298,6 +314,18 @@ VIRTUAL_TAB_CLASSES = {
                     "switch-button-container", "control-description"),
     "/light_effect/light_effect.html": ("switch", "scheme_bg", "schedule"),
     "/Advanced_System_Content.asp": ("icon_eye_close", "icon_eye_open"),
+}
+SPRITE_SWITCH_IDS = {
+    "/Advanced_FirmwareUpgrade_Content.asp": ("switch_webs_update_enable", "switch_security_update_enable"),
+    "/Advanced_Instant_Guard.asp": ("radio_IG_enable",),
+    "/Advanced_VirtualServer_Content.asp": ("radio_VTS_enable",),
+    "/Advanced_WANPort_Content.asp": ("ad_radio_dualwan_enable",),
+    "/Advanced_WWPS_Content.asp": ("radio_wps_enable",),
+    "/AdaptiveQoS_Bandwidth_Monitor.asp": ("apps_analysis_enable",),
+    "/AiProtection_ContentFilter.asp": ("radio_web_restrict_enable",),
+    "/ParentalControl.asp": ("radio_ParentControl_enable",),
+    "/QoS_EZQoS.asp": ("radio_qos_enable",),
+    "/TrafficAnalyzer_Statistic.asp": ("traffic_analysis_enable",),
 }
 VIRTUAL_TAB_IDS = {
     NETWORK_MAP_PATH: ("iconRouter",),
@@ -640,6 +668,75 @@ def is_game_tile(field):
     return field.get("role") == Role.BUTTON and "gameImage" in field.get(CLASS, "").split()
 
 
+def set_switch_state(field, enabled):
+    field["role"] = Role.SWITCH
+    states = field["states"]
+    states.difference_update((State.CHECKABLE, State.CHECKED, State.PRESSED, State.ON))
+    if enabled:
+        states.add(State.ON)
+
+
+def sdn_heading_levels(parts):
+    levels = {}
+    titles_with_text = set()
+    stack = []
+    preceding_title = {}
+    first_inline_title_seen = False
+    for part in parts:
+        if isinstance(part, str):
+            if part.strip():
+                titles_with_text.update(key for _, _, key in stack if key is not None)
+            continue
+        if part.command == "controlEnd" and stack:
+            stack.pop()
+            continue
+        if part.command != "controlStart":
+            continue
+        field = part.field
+        identifier = field.get(ID)
+        classes = set(field.get(CLASS, "").split())
+        ancestors = {parent_id for parent_id, _, _ in stack}
+        in_settings = SDN_SETTINGS in ancestors
+        title_key = None
+        if (SDN_TITLE_CLASSES.intersection(classes) and not field.get("isHidden")
+                and State.INVISIBLE not in field["states"] and CLICK not in field):
+            try:
+                title_key = field_identifier(field)
+            except (KeyError, TypeError, ValueError):
+                pass
+        if title_key is not None:
+            if "title_text" in classes and SDN_LIST in ancestors:
+                levels[title_key] = 2
+            elif SDN_TITLE_WRAPPERS.intersection(classes):
+                levels[title_key] = 2
+                first_inline_title_seen |= in_settings
+                preceding_title[in_settings] = title_key
+            elif "title" in classes and SDN_LIST not in ancestors:
+                wrapper = next((key for _, style, key in reversed(stack) if SDN_TITLE_WRAPPERS.intersection(style)), None)
+                if SDN_SECTION_IDS.intersection(ancestors):
+                    levels[title_key] = 3
+                elif wrapper is not None:
+                    levels.pop(wrapper, None)
+                    levels[title_key] = 2
+                    if in_settings:
+                        first_inline_title_seen = True
+                elif in_settings and not first_inline_title_seen:
+                    levels[title_key] = 2
+                    first_inline_title_seen = True
+                preceding_title[in_settings] = title_key
+        elif (
+            identifier in ("title_close_btn", "title_del_btn")
+            or in_settings and {"profile_item_container", "wizard"} <= classes
+        ):
+            # Gecko may flatten the title wrapper. The caption immediately before
+            # its close/delete action or a network-type card still has its own field.
+            caption = preceding_title.pop(in_settings, None)
+            if caption is not None:
+                levels[caption] = 2
+        stack.append((identifier, classes, title_key))
+    return {key: level for key, level in levels.items() if key in titles_with_text}
+
+
 def control_ranges(parts, matches):
     depth = 0
     for index, part in enumerate(parts):
@@ -709,7 +806,7 @@ def hide_repeated_game_thumbnails(parts):
                     parts[start + index] = ""
 
 
-def port_forwarding_track_offset(colors):
+def port_forwarding_track(colors):
     # The firmware's 38px track leaves 23px of gray/orange beside a 15px white thumb.
     runs = []
     start = 0
@@ -727,12 +824,14 @@ def port_forwarding_track_offset(colors):
                 break
             if (first, second) == (0xFFFFFF, 0x717171):
                 track, track_size, thumb_size = right, second_size, first_size
+                enabled = False
             elif (first, second) == (0xE64100, 0xFFFFFF):
                 track, track_size, thumb_size = left, first_size, second_size
+                enabled = True
             else:
                 continue
             if 5 <= thumb_size <= 75 and 1.15 <= track_size / thumb_size <= 1.95:
-                matches.append(track + track_size // 2)
+                matches.append((track + track_size // 2, enabled))
             break
     return matches[0] if len(matches) == 1 else None
 
@@ -935,6 +1034,12 @@ class RouterTextInfo:
                 attrs.pop("level", None)
             return attrs
         if controller.page_control(attrs, element_id, style, role):
+            if not self._reading_line_layout and attrs.get("_asusRouterForwardingSwitch"):
+                target = controller.object_for_field(attrs)
+                rendered = controller.rendered_port_forwarding_switch(target, attrs.get("_asusRouterForwardingCaption"))
+                if rendered is not None:
+                    set_switch_state(attrs, rendered[2])
+                    attrs["name"] = _("Port forwarding")
             return attrs
         if self._reading_line_layout and "gameImage" not in style:
             # Line bounds use menu links and the markers assigned by page_control.
@@ -997,11 +1102,7 @@ class RouterTextInfo:
                 if name:
                     attrs["name"] = name
                 if set(style).intersection(("switch", "icon_switch")) and set(style).intersection(("on", "off")):
-                    attrs["role"] = Role.SWITCH
-                    attrs["states"].add(State.CHECKABLE)
-                    attrs["states"].discard(State.CHECKED)
-                    if "on" in style:
-                        attrs["states"].add(State.CHECKED)
+                    set_switch_state(attrs, "on" in style)
                 elif "scheme_bg" in style:
                     attrs["role"] = Role.TOGGLEBUTTON
                     if "active" in style:
@@ -1016,10 +1117,8 @@ class RouterTextInfo:
             attrs["name"] = DIALOG_NAMES[element_id]
         elif role != Role.HEADING:
             level = HEADING_IDS.get(element_id) or next((HEADING_LEVELS[value] for value in style if value in HEADING_LEVELS), None)
-            if controller.path == "/SDN.asp" and "title_text" in style and controller.field_inside(
-                attrs, {"profile_list_content"},
-            ):
-                level = 2
+            if controller.path == SDN_PATH and SDN_TITLE_CLASSES.intersection(style):
+                level = controller.sdn_heading_level(attrs) or level
             if level is not None:
                 attrs["role"] = Role.HEADING
                 attrs["level"] = str(level)
@@ -1063,11 +1162,16 @@ class RouterTextInfo:
         if controller.path == VPN_SERVER_PATH and VPN_SWITCH_CLASS in style and State.UNAVAILABLE not in attrs["states"]:
             enabled = visible_switch_state(self.obj, controller.object_for_field(attrs))
             if enabled is not None:
-                attrs["role"] = Role.SWITCH
-                attrs["states"].add(State.CHECKABLE)
-                attrs["states"].discard(State.CHECKED)
-                if enabled:
-                    attrs["states"].add(State.CHECKED)
+                set_switch_state(attrs, enabled)
+        if (element_id in SPRITE_SWITCH_IDS.get(controller.path, ())
+                and attrs["role"] == Role.BUTTON and State.UNAVAILABLE not in attrs["states"]):
+            target = controller.object_for_field(attrs)
+            graphic = find_switch_sprite(target)
+            if graphic is not None:
+                attrs["_asusRouterSpriteSwitch"] = True
+                enabled = visible_switch_state(self.obj, target, classify=classify_rog_sprite, graphic=graphic)
+                if enabled is not None:
+                    set_switch_state(attrs, enabled)
         if element_id == "welcome_button" or (
             self.obj.router_is_login and element_id == "button" and "login-btn-bg" in style
         ):
@@ -1089,6 +1193,7 @@ class RouterNavigation:
         self.standard_activate = buffer._activatePosition
         self.label_cache = {}
         self.contextual_label_cache = {}
+        self.sdn_headings = None
         buffer.router_is_login = self.path == LOGIN_PATH
         self.text_info = router_text_info_class(self.standard_text_info)
         buffer.TextInfo = self.text_info
@@ -1097,7 +1202,7 @@ class RouterNavigation:
         self.standard_tab = buffer._tabOverride
         buffer._tabOverride = self.tab_override
         self.standard_alternative_script = buffer.getAlternativeScript
-        buffer.getAlternativeScript = self.alternative_tab_script
+        buffer.getAlternativeScript = self.alternative_script
         self.reading_cursor = ReadingCursor(buffer, self.standard_text_info, self.cursor_protection_enabled,
                                             ACTIVE_DIALOGS.get(self.path, ()))
         self.standard_handle_update = getattr(buffer, "_handleUpdate", None)
@@ -1122,7 +1227,7 @@ class RouterNavigation:
             buffer._activatePosition = self.standard_activate
         if buffer._tabOverride == self.tab_override:
             buffer._tabOverride = self.standard_tab
-        if buffer.getAlternativeScript == self.alternative_tab_script:
+        if buffer.getAlternativeScript == self.alternative_script:
             buffer.getAlternativeScript = self.standard_alternative_script
         if self.standard_handle_update is not None and buffer._handleUpdate == self.handle_buffer_update:
             buffer._handleUpdate = self.standard_handle_update
@@ -1140,6 +1245,7 @@ class RouterNavigation:
 
     def handle_buffer_update(self):
         try:
+            self.sdn_headings = None
             self.reading_cursor.restore_after_update()
         finally:
             self.standard_handle_update()
@@ -1244,13 +1350,14 @@ class RouterNavigation:
             return True
         elif page == OPEN_NAT_PATH:
             if identifier == "PF_switch" and role == Role.CHECKBOX:
-                field.update(role=Role.SWITCH, name=_("Port forwarding"))
+                set_switch_state(field, State.CHECKED in field["states"])
+                field["name"] = _("Port forwarding")
                 return True
             if "switch-button-container" in classes and not self.has_visible_checkbox("PF_switch"):
                 field["states"].discard(State.CLICKABLE)
                 field.pop(CLICK, None)
                 field.update(role=Role.BUTTON, name=_("Toggle port forwarding"), _asusRouterType="button",
-                             _asusRouterPageAction=True, _asusRouterPointerAction=True)
+                             _asusRouterPageAction=True, _asusRouterPointerAction=True, _asusRouterForwardingSwitch=True)
                 return True
             if role == Role.LABEL and self.field_inside(field, class_name="switch-button-container"):
                 field["states"].discard(State.CLICKABLE)
@@ -1262,7 +1369,7 @@ class RouterNavigation:
                 )
                 if next(switches, None) is None:
                     field.update(role=Role.BUTTON, name=_("Toggle port forwarding"), _asusRouterType="button",
-                                 _asusRouterPageAction=True, _asusRouterForwardingCaption=True)
+                                 _asusRouterPageAction=True, _asusRouterForwardingSwitch=True, _asusRouterForwardingCaption=True)
                     return True
         elif page == DASHBOARD_PATH:
             if not identifier and CLICK in field and role in GENERIC_ACTION_ROLES and self.is_client_list_opener(field):
@@ -1283,7 +1390,13 @@ class RouterNavigation:
 
         section = PAGE_LANDMARKS.get(page, {}).get(identifier)
         if section:
-            field.update(role=Role.LANDMARK, landmark=section[0], name=section[1], _asusRouterType="landmark")
+            kind, name = section
+            field.update(name=name, _asusRouterType="landmark")
+            if kind == "region":
+                field["role"] = Role.REGION
+                field.pop("landmark", None)
+            else:
+                field.update(role=Role.LANDMARK, landmark=kind)
             return True
 
         level = self.page_heading_level(field, identifier, classes)
@@ -1335,6 +1448,15 @@ class RouterNavigation:
         if self.path == DASHBOARD_PATH and "modal-title" in classes and self.field_inside(field, {CLIENT_LIST_DIALOG}):
             return 2
         return None
+
+    def sdn_heading_level(self, field):
+        try:
+            if self.sdn_headings is None:
+                raw = self.standard_text_info(self.buffer, textInfos.POSITION_ALL)
+                self.sdn_headings = sdn_heading_levels(raw.getTextWithFields())
+            return self.sdn_headings.get(field_identifier(field))
+        except (AttributeError, COMError, KeyError, LookupError, TypeError, ValueError):
+            return None
 
     def page_heading(self, node_type, direction, position):
         anchor, title = PAGE_HEADINGS[self.path]
@@ -1435,7 +1557,7 @@ class RouterNavigation:
             # A matching container would consume the offset shared with its first link.
             attrs = [{CLICK: [VBufStorage_findMatch_notEmpty]}, {ID: list(LINK_NAMES)}]
         elif node_type in ("button", "formField"):
-            identifiers = [*ACTION_NAMES, *PAGE_ACTION_NAMES.get(self.path, ())]
+            identifiers = [*ACTION_NAMES, *PAGE_ACTION_NAMES.get(self.path, ()), *SPRITE_SWITCH_IDS.get(self.path, ())]
             if self.path in CHARTS:
                 identifiers.extend(CHARTS[self.path][0])
             attrs = [{ID: identifiers}, {CLICK: [VBufStorage_findMatch_notEmpty]}]
@@ -1450,6 +1572,13 @@ class RouterNavigation:
                                       VBufStorage_findMatch_word("control-description")]})
             if node_type == "formField" and self.path == WIRELESS_PROFESSIONAL_PATH:
                 attrs.append({CLASS: [VBufStorage_findMatch_word(POWER_SLIDER_CLASS)]})
+        elif node_type == "checkBox":
+            classes = ("switch", "icon_switch", VPN_SWITCH_CLASS)
+            if self.path == OPEN_NAT_PATH:
+                classes += ("switch-button-container", "control-description")
+            attrs = [{CLASS: [VBufStorage_findMatch_word(value) for value in classes]}]
+            if self.path in SPRITE_SWITCH_IDS:
+                attrs.append({ID: list(SPRITE_SWITCH_IDS[self.path])})
         elif node_type == "landmark":
             attrs = {ID: [*LANDMARKS, *PAGE_LANDMARKS.get(self.path, ())]}
         elif node_type == "heading" or node_type in ("heading1", "heading2", "heading3"):
@@ -1458,9 +1587,7 @@ class RouterNavigation:
                 classes += (MENU_GROUP_CLASS,)
             identifiers = (*HEADING_IDS, "statusTitle_NM") if self.path == NETWORK_MAP_PATH else tuple(HEADING_IDS)
             attrs = [{CLASS: [VBufStorage_findMatch_word(value) for value in classes]}, {ID: list(identifiers)}]
-            if self.path == "/SDN.asp":
-                attrs[0][CLASS].append(VBufStorage_findMatch_word("title_text"))
-            elif self.path in ("/GameDashboard.asp", "/light_effect/light_effect.html"):
+            if self.path in ("/GameDashboard.asp", "/light_effect/light_effect.html"):
                 attrs[0][CLASS].append(VBufStorage_findMatch_word("text"))
         else:
             return
@@ -1480,13 +1607,17 @@ class RouterNavigation:
             kind = field.get("_asusRouterType")
             if kind == node_type or (node_type == "formField" and kind in ("button", "slider")) or (node_type == "unvisitedLink" and kind == "link") or (
                 node_type.startswith("heading") and kind == "heading" and node_type[7:] == field.get("level")
-            ):
+            ) or (node_type == "checkBox" and (
+                field.get("role") == Role.SWITCH
+                or field.get("_asusRouterSpriteSwitch") or field.get("_asusRouterForwardingSwitch")
+            )):
                 yield item
 
     def iter_nodes(self, nodeType, direction="next", pos=None):
         standard = self.standard_nodes(nodeType, direction, pos)
         if not self.is_attached or direction == "up" or nodeType not in (
-            "link", "unvisitedLink", "button", "formField", "heading", "heading1", "heading2", "heading3", "landmark"
+            "link", "unvisitedLink", "button", "checkBox", "formField", "heading", "heading1", "heading2", "heading3",
+            "landmark",
         ):
             return standard
         items = [standard, self._router_items(nodeType, direction, pos)]
@@ -1526,7 +1657,14 @@ class RouterNavigation:
                     return exit_result
         return self.standard_tab(direction)
 
-    def alternative_tab_script(self, gesture, original):
+    def alternative_script(self, gesture, original):
+        if (self.is_attached and self.path == DASHBOARD_PATH and not self.buffer.passThrough
+                and original == self.buffer.script_activatePosition):
+            point = self.buffer.makeTextInfo(textInfos.POSITION_CARET)
+            point.expand(textInfos.UNIT_CHARACTER)
+            if any(isinstance(part, textInfos.FieldCommand) and part.command == "controlStart"
+                   and part.field.get("_asusRouterClientList") for part in point.getTextWithFields()):
+                return self.activate_client_list_at_caret
         if self.is_attached and self.buffer.passThrough:
             if getattr(self.buffer, "disableAutoPassThrough", False):
                 key = getattr(gesture, "mainKeyName", "")
@@ -1541,6 +1679,11 @@ class RouterNavigation:
             if original == self.buffer.script_shiftTab:
                 return self.menu_previous_tab
         return self.standard_alternative_script(gesture, original)
+
+    def activate_client_list_at_caret(self, gesture):
+        # Skip NVDA's preliminary native focus change, which can move the
+        # virtual caret away from the nonfocusable client opener.
+        self.activate_position()
 
     def keep_manual_focus(self, gesture):
         pass
@@ -1651,6 +1794,8 @@ class RouterNavigation:
         return False
 
     def is_virtual_tab_control(self, field):
+        if field.get("_asusRouterSpriteSwitch"):
+            return True
         if field.get("_asusRouterType") != "button":
             return False
         if (field.get("_asusRouterChart") or field.get("_asusRouterPageAction")
@@ -1672,7 +1817,8 @@ class RouterNavigation:
         styles = VIRTUAL_TAB_CLASSES.get(self.path, ())
         if self.path not in (QIS_PATH, LOGIN_PATH):
             styles += HELP_CLASSES
-        identifiers = (*VIRTUAL_TAB_IDS.get(self.path, ()), *PAGE_ACTION_NAMES.get(self.path, ()))
+        identifiers = (*VIRTUAL_TAB_IDS.get(self.path, ()), *PAGE_ACTION_NAMES.get(self.path, ()),
+                       *SPRITE_SWITCH_IDS.get(self.path, ()))
         if self.path in CHARTS:
             identifiers += CHARTS[self.path][0]
         queries = []
@@ -1715,10 +1861,14 @@ class RouterNavigation:
             if is_virtual_control:
                 # As with line navigation, queue speech before the synchronous browser scroll.
                 in_browse_mode = not self.buffer.passThrough
-                if in_browse_mode:
+                # The sprite state can only be read once the control is visible.
+                report_first = in_browse_mode and not (
+                    field.get("_asusRouterSpriteSwitch") or field.get("_asusRouterForwardingSwitch")
+                )
+                if report_first:
                     item.report()
                 item.moveTo()
-                if not in_browse_mode:
+                if not report_first:
                     item.report()
                 return True
         return False
@@ -1860,7 +2010,8 @@ class RouterNavigation:
             if not isinstance(field, textInfos.FieldCommand) or field.command != "controlStart":
                 continue
             attrs = field.field
-            if attrs.get("_asusRouterType") not in ("link", "button") and not attrs.get("_asusRouterMapLink"):
+            if (attrs.get("_asusRouterType") not in ("link", "button")
+                    and not attrs.get("_asusRouterMapLink") and not attrs.get("_asusRouterSpriteSwitch")):
                 continue
             if State.UNAVAILABLE not in attrs["states"]:
                 if attrs.get("_asusRouterChart"):
@@ -1882,18 +2033,48 @@ class RouterNavigation:
                         from .aura import show_hue_dialog
 
                         wx.CallAfter(show_hue_dialog, self.buffer, candidate)
+                    elif attrs.get("_asusRouterClientList"):
+                        self.open_client_list(candidate)
                     else:
                         self.buffer._activateNVDAObject(candidate)
-                        if attrs.get("_asusRouterClientList"):
+                        if attrs.get("_asusRouterSpriteSwitch") and attrs["role"] == Role.SWITCH:
                             import wx
 
-                            wx.CallLater(120, self.focus_client_list, 30)
+                            wx.CallLater(700, self.report_sprite_switch_change, attrs[ID],
+                                         State.ON in attrs["states"])
                         if self.path == QIS_PATH and QIS_SUBMIT_CLASSES.intersection(attrs.get(CLASS, "").split()):
                             import wx
 
                             wx.CallLater(350, self.report_qis_validation)
             return
         self.standard_activate(obj=obj, info=info)
+
+    def report_sprite_switch_change(self, identifier, previous):
+        if not self.is_attached or api.getFocusObject().treeInterceptor is not self.buffer:
+            return
+        try:
+            item = self.item_for_identifier(identifier)
+            if item is None:
+                return
+            caret = self.buffer.makeTextInfo(textInfos.POSITION_CARET)
+            if (caret.compareEndPoints(item.textInfo, "startToStart") < 0
+                    or caret.compareEndPoints(item.textInfo, "startToEnd") >= 0):
+                return
+            field = item.textInfo._getControlFieldAttribs(*item.vbufFieldIdentifier)
+            if field["role"] == Role.SWITCH and (State.ON in field["states"]) != previous:
+                item.report()
+        except (COMError, LookupError):
+            return
+
+    def open_client_list(self, control):
+        import wx
+
+        # A generic virtual-buffer click can fall through to a surrounding card.
+        try:
+            control.doAction()
+        except NotImplementedError:
+            self.click_visible_control(control)
+        wx.CallLater(120, self.focus_client_list, 30)
 
     def focus_client_list(self, attempts):
         if not self.is_attached or api.getFocusObject().treeInterceptor is not self.buffer:
@@ -1942,33 +2123,46 @@ class RouterNavigation:
         except (AttributeError, COMError, RuntimeError, TypeError):
             pass
 
-    def click_port_forwarding_switch(self, caption):
-        if api.getFocusObject().treeInterceptor is not self.buffer:
-            return False
-        import mouseHandler
+    def rendered_port_forwarding_switch(self, target, from_caption):
+        if target is None or api.getFocusObject().treeInterceptor is not self.buffer:
+            return None
         import screenBitmap
-        import winUser
         from .vpn_state import hits_switch
 
         try:
-            bounds = caption.location
-            row = caption.parent
-            if not bounds or row is None or row.role == Role.DOCUMENT or not row.location:
-                return False
-            left = bounds.left + bounds.width
-            width = min(210, row.location.left + row.location.width - left)
+            bounds = target.location
+            if not bounds or not (1 <= bounds.height <= 165):
+                return None
+            row = target.parent if from_caption else target
+            if row is None or row.role == Role.DOCUMENT or not row.location:
+                return None
+            left = bounds.left + bounds.width if from_caption else bounds.left
+            width = min(320, row.location.left + row.location.width - left)
             if width < 15:
-                return False
+                return None
             y = bounds.top + bounds.height // 2
             pixels = bytes(screenBitmap.ScreenBitmap(width, 1).captureImage(left, y, width, 1))
             colors = ((red << 16) | (green << 8) | blue
                       for blue, green, red in zip(pixels[0::4], pixels[1::4], pixels[2::4]))
-            offset = port_forwarding_track_offset(colors)
-            if offset is None or not hits_switch(api.getDesktopObject(), row, left + offset, y):
-                return False
+            track = port_forwarding_track(colors)
+            if track is not None and hits_switch(api.getDesktopObject(), row, left + track[0], y):
+                return left + track[0], y, track[1]
+        except (AttributeError, COMError, OSError, RuntimeError, TypeError):
+            pass
+        return None
+
+    def click_port_forwarding_switch(self, caption):
+        import mouseHandler
+        import winUser
+
+        rendered = self.rendered_port_forwarding_switch(caption, from_caption=True)
+        if rendered is None:
+            return False
+        x, y, _ = rendered
+        try:
             previous = winUser.getCursorPos()
             try:
-                winUser.setCursorPos(left + offset, y)
+                winUser.setCursorPos(x, y)
                 mouseHandler.doPrimaryClick()
             finally:
                 winUser.setCursorPos(*previous)

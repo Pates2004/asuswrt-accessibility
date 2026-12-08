@@ -744,6 +744,12 @@ msgstr "Otwórz listę klientów"
 msgid "Close client list"
 msgstr "Zamknij listę klientów"
 
+msgid "Close network profile"
+msgstr "Zamknij profil sieci"
+
+msgid "Network profile settings"
+msgstr "Ustawienia profilu sieci"
+
 msgid "Toggle port forwarding"
 msgstr "Przełącz przekierowanie portów"
 
