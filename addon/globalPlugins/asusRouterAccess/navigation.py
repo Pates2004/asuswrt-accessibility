@@ -18,13 +18,14 @@ from virtualBuffers import VBufStorage_findMatch_notEmpty, VBufStorage_findMatch
 from virtualBuffers.gecko_ia2 import Gecko_ia2
 
 from .address import configured_addresses, is_router_document
-from .charts import CHARTS, chart_anchor_title, show_chart
+from .charts import CHARTS, DASHBOARD_PATH, TRAFFIC_ANALYZER_PATH, chart_anchor_title, show_chart
 from .reading_cursor import ReadingCursor, field_identifier
 from .vpn_state import (
     VPN_SERVER_PATH,
     VPN_SWITCH_CLASS,
     classify_rog_sprite,
     find_switch_sprite,
+    visible_vpn_device_state,
     visible_switch_state,
 )
 
@@ -51,7 +52,14 @@ HEADING_IDS = {"welcomeTitle": 1, "chpass_title": 2}
 NETWORK_MAP_PATH = "/index.asp"
 AIMESH_PATH = "/AiMesh.asp"
 OPEN_NAT_PATH = "/GameProfile.asp"
-DASHBOARD_PATH = "/GameDashboard.asp"
+VPN_CLIENT_PATH = "/Advanced_VPNClient_Content.asp"
+VPN_CLIENT_FRAME = "vpnc_iframe"
+VPN_DEVICE_OPTION = "client_checkbox_container"
+TRAFFIC_CHART_LABELS = {
+    "traffic_chart": _("Traffic over time chart"),
+    "pie_chart": _("Traffic breakdown chart"),
+}
+TRAFFIC_LEGEND_ID = "top5_client_banner"
 SDN_PATH = "/SDN.asp"
 SDN_LIST = "profile_list_content"
 SDN_SETTINGS = "profile_setting_container"
@@ -59,12 +67,13 @@ SDN_SECTION_IDS = frozenset(("category_general", "category_adv", "more_config"))
 SDN_TITLE_WRAPPERS = frozenset(("popup_title_container", "profile_setting_title"))
 SDN_TITLE_CLASSES = SDN_TITLE_WRAPPERS | {"title", "title_text"}
 CLIENT_LIST_DIALOG = "clientlist_modal"
+AIPROTECTION_HOME_PATH = "/AiProtection_HomeProtection.asp"
 PAGE_HEADINGS = {
     NETWORK_MAP_PATH: ("NM_table_div", _("Network map")),
     AIMESH_PATH: ("FormTitle", "AiMesh"),
     DASHBOARD_PATH: ("FormTitle", _("Dashboard")),
     VPN_SERVER_PATH: ("FormTitle", _("VPN servers")),
-    "/Advanced_VPNClient_Content.asp": ("FormTitle", "VPN Fusion"),
+    VPN_CLIENT_PATH: ("FormTitle", "VPN Fusion"),
     "/MLO.asp": ("FormTitle", "MLO"),
     "/adGuard_DNS.asp": ("FormTitle", "AdGuard DNS"),
     SDN_PATH: ("FormTitle", _("Networks and profiles")),
@@ -75,6 +84,7 @@ PAGE_LANDMARKS = {
         "AiMesh_Topology": ("region", _("AiMesh topology")),
         "AiMesh_System_Settings": ("region", _("AiMesh system settings")),
     },
+    OPEN_NAT_PATH: {"addRuleField": ("region", _("Port forwarding rule"))},
     SDN_PATH: {SDN_SETTINGS: ("region", _("Network profile settings"))},
 }
 PAGE_HEADING_CLASSES = {
@@ -226,6 +236,14 @@ FIELD_NAMES = {
     "cmdMethod": _("Diagnostic command type"),
     "jstree": _("AiMesh device tree"),
 }
+OPEN_NAT_FIELDS = {
+    "new_profile_name": _("Rule name"),
+    "new_profile_protocol": _("Protocol"),
+    "new_profile_externalPort": _("External port"),
+    "new_profile_localPort": _("Internal port"),
+    "new_profile_localIP": _("Internal IP address"),
+    "new_profile_sourceIP": _("Source IP address"),
+}
 FIELD_ROLES = frozenset((Role.EDITABLETEXT, Role.COMBOBOX, Role.CHECKBOX, Role.RADIOBUTTON))
 CELL_ROLES = frozenset((Role.TABLECELL, Role.TABLECOLUMNHEADER, Role.TABLEROWHEADER))
 GENERIC_ACTION_ROLES = frozenset((
@@ -275,14 +293,25 @@ PAGE_CLASS_NAMES = {
         "reconn": _("Reconnect device"),
     },
     "/Advanced_PortTrigger_Content.asp": {"addRule": _("Add port triggering rule")},
-    "/Advanced_VPNClient_Content.asp": {"svr_list_add_icon": _("Add VPN client profile")},
+    VPN_CLIENT_PATH: {
+        "svr_list_add_icon": _("Add VPN client profile"),
+        "client_list_add_icon": _("Select devices for this VPN profile"),
+        "close_btn": _("Close dialog"),
+    },
+    OPEN_NAT_PATH: {
+        "cancel-button-padding": _("Cancel editing the port forwarding rule"),
+        "select-arrow": _("Choose a device for port forwarding"),
+    },
     "/AdaptiveQoS_Bandwidth_Monitor.asp": {"clientIcon": _("Applications for this device")},
     "/MLO.asp": {"icon_switch": _("Multi-Link Operation (MLO)")},
     "/TrafficAnalyzer_Statistic.asp": {"clean_log": _("Clear traffic statistics")},
     "/Advanced_LAN_Content.asp": {"icon_help": _("Help with the LAN IP address")},
     "/Advanced_WAN_Content.asp": {"icon_help": _("Help with the Internet connection")},
     "/Main_Analysis_Content.asp": {"icon_help": _("Help with network analysis")},
-    "/SDN.asp": {"qrcode_btn": _("Show Wi-Fi QR code"), "del_btn": _("Delete network profile")},
+    SDN_PATH: {
+        "qrcode_btn": _("Show Wi-Fi QR code"), "del_btn": _("Delete network profile"),
+        "close_btn": _("Close dialog"),
+    },
     QIS_PATH: HTTP_CONTROLS,
     LOGIN_PATH: HTTP_CONTROLS,
 }
@@ -305,12 +334,12 @@ VIRTUAL_TAB_CLASSES = {
     VPN_SERVER_PATH: (VPN_SWITCH_CLASS,),
     "/AiMesh.asp": ("category_bg",),
     "/AdaptiveQoS_Bandwidth_Monitor.asp": ("qos_tab", "clientIcon"),
-    "/Advanced_VPNClient_Content.asp": ("svr_list_add_icon",),
+    VPN_CLIENT_PATH: ("svr_list_add_icon",),
     "/SDN.asp": ("profile_item_container", "item_text_container", "subtab_item", "title_cntr", "icon_switch",
                  "checkbox_option", "switch_text_item", "custom_select_container", "icon_eye", "qrcode_btn",
                  "btn_container", "del_btn"),
     DASHBOARD_PATH: ("gameImage", "switch", "scheme_bg", "schedule", "close_btn"),
-    OPEN_NAT_PATH: ("game-profile", "button-container", "cancel-button-padding",
+    OPEN_NAT_PATH: ("game-profile", "button-container", "cancel-button-padding", "select-arrow",
                     "switch-button-container", "control-description"),
     "/light_effect/light_effect.html": ("switch", "scheme_bg", "schedule"),
     "/Advanced_System_Content.asp": ("icon_eye_close", "icon_eye_open"),
@@ -336,7 +365,7 @@ VIRTUAL_TAB_IDS = {
     "/light_effect/light_effect.html": ("hue_bar", "default_set", "boundary_left", "boundary_right"),
     VPN_SERVER_PATH: ("vpns_clientlist_add",),
     "/adGuard_DNS.asp": ("adguard_enable",),
-    "/AiProtection_HomeProtection.asp": ("ark_mals_switch", "ark_adblock_switch", "ark_tracker_switch"),
+    AIPROTECTION_HOME_PATH: ("ark_mals_switch", "ark_adblock_switch", "ark_tracker_switch"),
 }
 AIMESH_SWITCH_NAMES = {
     "newob_auto": _("AiMesh node Ethernet auto setup"),
@@ -400,6 +429,8 @@ def text_label(obj):
 def known_field_label(path, element_id, style, role):
     if path == "/SDN.asp" and element_id in SDN_FIELD_NAMES:
         return SDN_FIELD_NAMES[element_id]
+    if path == OPEN_NAT_PATH and element_id in OPEN_NAT_FIELDS:
+        return OPEN_NAT_FIELDS[element_id]
     if element_id in FIELD_NAMES:
         return FIELD_NAMES[element_id]
     if role == Role.EDITABLETEXT and "textarea_ssh_table" in style:
@@ -602,7 +633,9 @@ def router_overlay_class(obj, addresses, protocol_mode="both", browsers=None):
         element_id = attributes.get("id")
         styles = attributes.get("class", "").split()
         login = element_id == "button" and "login-btn-bg" in styles
-        named_field = (element_id in FIELD_NAMES or element_id in SDN_FIELD_NAMES) and obj.role in FIELD_ROLES
+        named_field = obj.role in FIELD_ROLES and (
+            element_id in FIELD_NAMES or element_id in SDN_FIELD_NAMES or element_id in OPEN_NAT_FIELDS
+        )
         named_action = obj.role in (Role.BUTTON, Role.TAB, Role.SWITCH, Role.TOGGLEBUTTON) and (
             element_id in ACTION_NAMES or element_id in PAGE_ACTION_IDS
             or any(key in CLASS_NAMES or key == "icon_eye" for key in styles)
@@ -980,6 +1013,23 @@ class RouterTextInfo:
 
     def _action_context(self, attrs, style):
         controller = self.obj.asus_router_navigation
+        if (controller.path == VPN_CLIENT_PATH and VPN_DEVICE_OPTION in style
+                and controller.field_inside(attrs, {VPN_CLIENT_FRAME})):
+            try:
+                target = controller.object_for_field(attrs)
+                preceding = getattr(target, "previous", None)
+                if preceding and "client_ip" in getattr(preceding, "IA2Attributes", {}).get("class", "").split():
+                    preceding = preceding.previous
+                if preceding and "client_name" in getattr(preceding, "IA2Attributes", {}).get("class", "").split():
+                    label = text_label(preceding)
+                    child = preceding.firstChild if not label else None
+                    if child is not None and child.role == Role.STATICTEXT:
+                        label = text_label(child)
+                    if label:
+                        return label
+            except (AttributeError, COMError, LookupError):
+                pass
+            return _("Select device for VPN")
         scope = contextual_label_scope(controller.path, attrs.get(ID), attrs["role"], style)
         if scope:
             name = controller.label_in_scope(scope, attrs.get("uniqueID"))
@@ -1047,6 +1097,19 @@ class RouterTextInfo:
             if role != Role.BUTTON and synthetic_action(attrs, self.obj.router_is_login, controller.path) == "link":
                 attrs["role"] = Role.LINK
             return attrs
+        if (controller.path == VPN_CLIENT_PATH and VPN_DEVICE_OPTION in style and CLICK in attrs
+                and role in GENERIC_ACTION_ROLES | {Role.BUTTON}):
+            name = self._action_context(attrs, style)
+            if name:
+                state = visible_vpn_device_state(self.obj, controller.object_for_field(attrs))
+                attrs["states"].difference_update({State.CLICKABLE, State.CHECKABLE, State.CHECKED})
+                attrs.update(role=Role.BUTTON, name=name, _asusRouterType="button", _asusRouterDeviceChoice=True)
+                if state is not None:
+                    attrs["states"].add(State.CHECKABLE)
+                    if state:
+                        attrs["states"].add(State.CHECKED)
+                    attrs.update(role=Role.CHECKBOX, _asusRouterType="checkBox")
+                return attrs
         if (role == Role.LABEL and attrs.get(TAG) == "label" and not attrs.get("isHidden")
                 and State.INVISIBLE not in attrs["states"] and controller.path in (QIS_PATH, LOGIN_PATH)
                 and controller.field_inside(attrs, HTTPS_DIALOGS)
@@ -1382,6 +1445,43 @@ class RouterNavigation:
                 field.update(role=Role.BUTTON, name=_("Close client list"), _asusRouterType="button",
                              _asusRouterPointerAction=True)
                 return True
+        elif page == AIPROTECTION_HOME_PATH:
+            tag = field.get(TAG)
+            empty_search_label = (
+                role == Role.LABEL and tag == "label" and not (field.get("name") or "").strip()
+                and State.OFFSCREEN in field["states"]
+            )
+            if (CLICK in field and (tag in ("thead", "tbody") or empty_search_label)
+                    and self.field_inside(field, class_name="dt-container")):
+                # The table handles sorting on its column headers and focus on its search edit.
+                field["states"].discard(State.CLICKABLE)
+                field.pop(CLICK, None)
+                return True
+            if ("dt-column-title" in classes and State.FOCUSABLE not in field["states"]
+                    and self.field_inside(field, class_name="dt-container")):
+                try:
+                    obj = self.object_for_field(field)
+                    for parent in islice(parents(getattr(obj, "parent", None)), 3):
+                        if parent.role == Role.TABLECOLUMNHEADER:
+                            if State.FOCUSABLE in parent.states:
+                                field["states"].discard(State.CLICKABLE)
+                                field.pop(CLICK, None)
+                                field.update(role=Role.STATICTEXT, _asusRouterRepeatedColumnTitle=True)
+                                return True
+                            break
+                except (AttributeError, COMError, LookupError):
+                    pass
+        elif page == TRAFFIC_ANALYZER_PATH:
+            if field.get(TAG) == "canvas" and identifier in TRAFFIC_CHART_LABELS:
+                if not (field.get("name") or "").strip():
+                    field["name"] = TRAFFIC_CHART_LABELS[identifier]
+                return True
+            if (field.get(TAG) == "div" and CLICK in field and role in GENERIC_ACTION_ROLES
+                    and self.field_inside(field, {TRAFFIC_LEGEND_ID})):
+                # The legend runs the router's detail action for each client or application.
+                field["states"].discard(State.CLICKABLE)
+                field.update(role=Role.BUTTON, _asusRouterType="button", _asusRouterPageAction=True)
+                return True
         elif page == WIRELESS_PROFESSIONAL_PATH and identifier == "slider" and "ui-slider" in classes:
             # The focusable handle exposes the value and the keyboard operation.
             field["states"].discard(State.CLICKABLE)
@@ -1576,6 +1676,8 @@ class RouterNavigation:
             classes = ("switch", "icon_switch", VPN_SWITCH_CLASS)
             if self.path == OPEN_NAT_PATH:
                 classes += ("switch-button-container", "control-description")
+            if self.path == VPN_CLIENT_PATH:
+                classes += (VPN_DEVICE_OPTION,)
             attrs = [{CLASS: [VBufStorage_findMatch_word(value) for value in classes]}]
             if self.path in SPRITE_SWITCH_IDS:
                 attrs.append({ID: list(SPRITE_SWITCH_IDS[self.path])})
@@ -1605,11 +1707,12 @@ class RouterNavigation:
             except LookupError:
                 continue
             kind = field.get("_asusRouterType")
-            if kind == node_type or (node_type == "formField" and kind in ("button", "slider")) or (node_type == "unvisitedLink" and kind == "link") or (
+            if kind == node_type or (node_type == "formField" and kind in ("button", "slider", "checkBox")) or (node_type == "unvisitedLink" and kind == "link") or (
                 node_type.startswith("heading") and kind == "heading" and node_type[7:] == field.get("level")
             ) or (node_type == "checkBox" and (
                 field.get("role") == Role.SWITCH
                 or field.get("_asusRouterSpriteSwitch") or field.get("_asusRouterForwardingSwitch")
+                or field.get("_asusRouterDeviceChoice")
             )):
                 yield item
 
@@ -1625,6 +1728,10 @@ class RouterNavigation:
             items[0] = (item for item in standard if not item.textInfo._getControlFieldAttribs(
                 *item.vbufFieldIdentifier,
             ).get("_asusRouterCopyDDNS"))
+        elif self.path == AIPROTECTION_HOME_PATH and nodeType in ("button", "formField"):
+            items[0] = (item for item in standard if not item.textInfo._getControlFieldAttribs(
+                *item.vbufFieldIdentifier,
+            ).get("_asusRouterRepeatedColumnTitle"))
         if nodeType in ("heading", "heading2"):
             if config.conf[SETTINGS].get("showMenuGroupHeadings", False):
                 items.append(self.plain_menu_headings(nodeType, direction, pos))
@@ -1720,17 +1827,11 @@ class RouterNavigation:
         gesture.send()
 
     def tab_in_dialog(self, direction, caret):
-        for identifier in ACTIVE_DIALOGS.get(self.path, ()):
-            dialog = self.item_for_identifier(identifier)
-            if dialog is None:
-                continue
+        for identifier, bounds, first_control in self.dialog_tab_ranges():
             try:
-                dialog_field = dialog.textInfo._getControlFieldAttribs(*dialog.vbufFieldIdentifier)
-                if dialog_field.get("isHidden") or State.INVISIBLE in dialog_field["states"]:
-                    continue
                 if identifier == CLIENT_LIST_DIALOG and direction == "next" and self.tab_from_client_list_title(caret):
                     return True
-                start = dialog.textInfo.copy()
+                start = bounds.copy()
                 start.collapse()
                 native = self.standard_nodes("focusable", "next", start)
                 queries = [{CLICK: [VBufStorage_findMatch_notEmpty]}]
@@ -1739,11 +1840,18 @@ class RouterNavigation:
                 elif identifier == CLIENT_LIST_DIALOG:
                     queries.append({CLASS: [VBufStorage_findMatch_word("close_btn")]})
                 actions = self.buffer._iterNodesByAttribs(queries, "next", start, "button")
-                controls = {}
+                controls = {first_control.vbufFieldIdentifier: (first_control, False)} if first_control else {}
                 for item in browseMode.mergeQuickNavItemIterators((native, actions)):
-                    if item.textInfo.compareEndPoints(dialog.textInfo, "startToEnd") >= 0:
+                    if item.textInfo.compareEndPoints(bounds, "startToEnd") >= 0:
                         break
                     key = item.vbufFieldIdentifier
+                    if self.path == VPN_CLIENT_PATH:
+                        item_bounds = textInfos.offsets.Offsets(item.textInfo._startOffset, item.textInfo._endOffset)
+                        original = self.standard_text_info(self.buffer, item_bounds)._getControlFieldAttribs(*key)
+                        if VPN_DEVICE_OPTION in original.get(CLASS, "").split() and CLICK in original:
+                            if not original.get("isHidden") and not original["states"].intersection({State.UNAVAILABLE, State.INVISIBLE}):
+                                controls.setdefault(key, (item, False))
+                            continue
                     field = item.textInfo._getControlFieldAttribs(*key)
                     if field.get("isHidden") or field["states"].intersection({State.UNAVAILABLE, State.INVISIBLE}):
                         continue
@@ -1755,8 +1863,8 @@ class RouterNavigation:
                 candidates = list(controls.values())
                 if direction == "previous":
                     candidates.reverse()
-                if caret.compareEndPoints(dialog.textInfo, "startToStart") < 0 or caret.compareEndPoints(
-                        dialog.textInfo, "startToEnd") >= 0:
+                if caret.compareEndPoints(bounds, "startToStart") < 0 or caret.compareEndPoints(
+                        bounds, "startToEnd") >= 0:
                     target, focusable = candidates[0]
                 else:
                     target, focusable = next((
@@ -1772,6 +1880,88 @@ class RouterNavigation:
             except (AttributeError, COMError, LookupError):
                 continue
         return False
+
+    def dialog_tab_ranges(self):
+        for identifier in ACTIVE_DIALOGS.get(self.path, ()):
+            try:
+                dialog = self.item_for_identifier(identifier)
+                if dialog is None:
+                    continue
+                field = dialog.textInfo._getControlFieldAttribs(*dialog.vbufFieldIdentifier)
+                if not field.get("isHidden") and State.INVISIBLE not in field["states"]:
+                    yield identifier, dialog.textInfo, None
+            except (AttributeError, COMError, LookupError):
+                continue
+
+        # Firefox can flatten these popup containers out of the virtual buffer.
+        # The close action and a verified boundary still identify their controls.
+        try:
+            if self.path == VPN_CLIENT_PATH:
+                background = self.item_for_identifier("vpnc_bg")
+                profile_name = self.item_for_identifier("vpnc_des_edit")
+                if background is None or profile_name is None:
+                    return
+                picker = self.vpn_picker_tab_range(profile_name.textInfo, background.textInfo)
+                if picker is not None:
+                    yield picker
+                    return
+                close = self.visible_popup_button("close_btn", VPN_CLIENT_FRAME)
+                if close is not None:
+                    if (profile_name.textInfo.compareEndPoints(close.textInfo, "startToEnd") >= 0
+                            and profile_name.textInfo.compareEndPoints(background.textInfo, "endToStart") <= 0):
+                        bounds = close.textInfo.copy()
+                        bounds.setEndPoint(background.textInfo, "endToStart")
+                        yield None, bounds, close
+            elif self.path == SDN_PATH:
+                close = self.visible_popup_button("close_btn", "sdn_iframe")
+                export = self.visible_popup_button("export_btn", "sdn_iframe")
+                opener = self.item_for_identifier("qrcode_btn")
+                if close is not None and export is not None and opener is not None:
+                    if (export.textInfo.compareEndPoints(close.textInfo, "startToEnd") >= 0
+                            and export.textInfo.compareEndPoints(opener.textInfo, "endToStart") <= 0):
+                        bounds = close.textInfo.copy()
+                        bounds.setEndPoint(export.textInfo, "endToEnd")
+                        yield None, bounds, close
+        except (AttributeError, COMError, LookupError):
+            return
+
+    def vpn_picker_tab_range(self, profile_name, background):
+        # Chromium may omit the list wrapper. Its first and last options still
+        # delimit the picker between the profile editor and the background.
+        classes = {CLASS: [VBufStorage_findMatch_word(VPN_DEVICE_OPTION)]}
+        start = profile_name.copy()
+        start.collapse(end=True)
+        end = background.copy()
+        end.collapse()
+        first = next(self.buffer._iterNodesByAttribs(classes, "next", start, "button"), None)
+        last = next(self.buffer._iterNodesByAttribs(classes, "previous", end, "button"), None)
+        if first is None or last is None or first.textInfo.compareEndPoints(last.textInfo, "startToStart") > 0:
+            return None
+        close = self.visible_popup_button("close_btn", VPN_CLIENT_FRAME, after=profile_name, before=first.textInfo)
+        apply = self.visible_popup_button("apply", VPN_CLIENT_FRAME, after=last.textInfo, before=background)
+        if close is None or apply is None:
+            return None
+        bounds = close.textInfo.copy()
+        bounds.setEndPoint(apply.textInfo, "endToEnd")
+        return None, bounds, close
+
+    def visible_popup_button(self, style, frame, *, after=None, before=None):
+        items = self.buffer._iterNodesByAttribs({CLASS: [VBufStorage_findMatch_word(style)]}, "next", None, "button")
+        match = None
+        for item in items:
+            if after is not None and item.textInfo.compareEndPoints(after, "startToEnd") < 0:
+                continue
+            if before is not None and item.textInfo.compareEndPoints(before, "endToStart") > 0:
+                continue
+            field = item.textInfo._getControlFieldAttribs(*item.vbufFieldIdentifier)
+            if (field["role"] != Role.BUTTON or field.get("isHidden")
+                    or field["states"].intersection({State.UNAVAILABLE, State.INVISIBLE, State.OFFSCREEN})
+                    or not self.field_inside(field, {frame})):
+                continue
+            if match is not None:
+                return None
+            match = item
+        return match
 
     def tab_from_client_list_title(self, caret):
         cursor = caret.copy()
@@ -1828,6 +2018,8 @@ class RouterNavigation:
             queries.append({ID: list(identifiers)})
         if self.path == DASHBOARD_PATH:
             queries.append({CLICK: [VBufStorage_findMatch_notEmpty]})
+        elif self.path == TRAFFIC_ANALYZER_PATH:
+            queries.append({TAG: ["div"], CLICK: [VBufStorage_findMatch_notEmpty]})
         elif self.path == AIMESH_PATH:
             queries.append({TAG: ["span"], CLICK: [VBufStorage_findMatch_notEmpty]})
         elif self.path == NETWORK_MAP_PATH:
@@ -2011,7 +2203,8 @@ class RouterNavigation:
                 continue
             attrs = field.field
             if (attrs.get("_asusRouterType") not in ("link", "button")
-                    and not attrs.get("_asusRouterMapLink") and not attrs.get("_asusRouterSpriteSwitch")):
+                    and not attrs.get("_asusRouterMapLink") and not attrs.get("_asusRouterSpriteSwitch")
+                    and not attrs.get("_asusRouterDeviceChoice")):
                 continue
             if State.UNAVAILABLE not in attrs["states"]:
                 if attrs.get("_asusRouterChart"):
@@ -2037,6 +2230,11 @@ class RouterNavigation:
                         self.open_client_list(candidate)
                     else:
                         self.buffer._activateNVDAObject(candidate)
+                        if attrs.get("_asusRouterDeviceChoice") and attrs["role"] == Role.CHECKBOX:
+                            import wx
+
+                            wx.CallLater(220, self.report_vpn_device_change, field_identifier(attrs),
+                                         State.CHECKED in attrs["states"])
                         if attrs.get("_asusRouterSpriteSwitch") and attrs["role"] == Role.SWITCH:
                             import wx
 
@@ -2048,6 +2246,23 @@ class RouterNavigation:
                             wx.CallLater(350, self.report_qis_validation)
             return
         self.standard_activate(obj=obj, info=info)
+
+    def report_vpn_device_change(self, identifier, previous):
+        if not self.is_attached or api.getFocusObject().treeInterceptor is not self.buffer:
+            return
+        try:
+            caret = self.buffer.makeTextInfo(textInfos.POSITION_CARET)
+            caret.expand(textInfos.UNIT_CHARACTER)
+            for part in caret.getTextWithFields():
+                if (isinstance(part, textInfos.FieldCommand) and part.command == "controlStart"
+                        and part.field.get("_asusRouterDeviceChoice") and field_identifier(part.field) == identifier):
+                    if (State.CHECKED in part.field["states"]) != previous:
+                        import speech
+
+                        speech.speakTextInfo(caret, reason=OutputReason.FOCUS)
+                    return
+        except (COMError, KeyError, LookupError):
+            return
 
     def report_sprite_switch_change(self, identifier, previous):
         if not self.is_attached or api.getFocusObject().treeInterceptor is not self.buffer:
@@ -2195,12 +2410,14 @@ def update_focused_document(obj, addresses, protocol_mode="both", browsers=None)
             return
         if controller is None:
             branded_title = ASUS_TITLE.search(buffer.rootNVDAObject.name or "")
-            if not branded_title and (
-                not buffer.isReady or next(buffer._iterNodesByAttribs(
+            if not branded_title:
+                # The document can receive focus before its identification fields are available.
+                if not buffer.isReady:
+                    return buffer
+                if next(buffer._iterNodesByAttribs(
                     {ID: list(ASUS_PAGE_IDS)}, "next", None, "field",
-                ), None) is None
-            ):
-                return
+                ), None) is None:
+                    return
             controller = buffer.asus_router_navigation = RouterNavigation(buffer, scope, browser)
             controller.reading_cursor.observe_focus(obj)
             log.info("ASUS Router Access enabled in %s", browser)

@@ -3,6 +3,7 @@ from pathlib import Path
 import subprocess
 
 import addonHandler
+import api
 import config
 import globalPluginHandler
 import gui
@@ -164,6 +165,7 @@ class RouterSettingsPanel(SettingsPanel):
 class GlobalPlugin(globalPluginHandler.GlobalPlugin):
     def __init__(self):
         super().__init__()
+        self._router_buffer_check = None
         config.conf.spec[SETTINGS] = {
             "address": "string(default='')",
             "addresses": "string_list(default=list())",
@@ -179,6 +181,7 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
         decide_executeGesture.register(note_gesture)
 
     def terminate(self):
+        self._cancel_router_buffer_check()
         decide_executeGesture.unregister(note_gesture)
         detach_router_documents()
         NVDASettingsDialog.categoryClasses.remove(RouterSettingsPanel)
@@ -191,9 +194,27 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
 
     def event_gainFocus(self, obj, nextHandler):
         try:
-            update_focused_document(obj, *configured_scope(config.conf[SETTINGS]))
+            self._cancel_router_buffer_check()
+            pending = update_focused_document(obj, *configured_scope(config.conf[SETTINGS]))
+            if pending is not None:
+                self._router_buffer_check = wx.CallLater(125, self._check_router_buffer, pending, 63)
         finally:
             nextHandler()
+
+    def _cancel_router_buffer_check(self):
+        if self._router_buffer_check is not None:
+            self._router_buffer_check.Stop()
+            self._router_buffer_check = None
+
+    def _check_router_buffer(self, buffer, retries):
+        self._router_buffer_check = None
+        focus = api.getFocusObject()
+        if focus is None or focus.treeInterceptor is not buffer:
+            return
+        if buffer.isReady:
+            update_focused_document(focus, *configured_scope(config.conf[SETTINGS]))
+        elif retries:
+            self._router_buffer_check = wx.CallLater(125, self._check_router_buffer, buffer, retries - 1)
 
     @script(
         description=_("Opens ASUSWRT Accessibility settings."),

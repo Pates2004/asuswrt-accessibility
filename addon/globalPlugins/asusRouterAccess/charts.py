@@ -10,6 +10,8 @@ from controlTypes import Role
 addonHandler.initTranslation()
 
 
+DASHBOARD_PATH = "/GameDashboard.asp"
+TRAFFIC_ANALYZER_PATH = "/TrafficAnalyzer_Statistic.asp"
 CHARTS = {
     "/Main_TrafficMonitor_realtime.asp": (
         ("rx-current", "rx-avg"), _("Real-time traffic measurements"), (
@@ -26,14 +28,14 @@ CHARTS = {
             )),
         ),
     ),
-    "/TrafficAnalyzer_Statistic.asp": (
+    TRAFFIC_ANALYZER_PATH: (
         ("graphical_info_block", "total_traffic_field"), _("Traffic Analyzer measurements"), ((None, (
             (_("Total traffic"), "total_traffic_field"),
             (_("Selected traffic"), "current_traffic_field"),
             (_("Share of total traffic"), "current_traffic_percent_field"),
         )),),
     ),
-    "/GameDashboard.asp": (
+    DASHBOARD_PATH: (
         ("download_traffic", "upload_traffic"), _("Dashboard network measurements"), ((None, (
             (_("Downloaded"), "download_traffic"), (_("Uploaded"), "upload_traffic"),
             (_("Average latency"), "pingAvg"), (_("Average jitter"), "jitterAvg"),
@@ -51,6 +53,8 @@ UNIT = r"(?:[kmgti]{0,2}(?:b(?:its?)?|bytes?)(?:/s|ps)?|ms|%)"
 MEASUREMENT = re.compile(rf"[+\-−]?[0-9][0-9 .,]*\s*(?:{UNIT})?", re.IGNORECASE)
 TRANSFER_UNIT = re.compile(rf"(?<![a-z]){UNIT}(?![a-z])", re.IGNORECASE)
 DASHBOARD_TIME = re.compile(r"\b\d{1,2}:\d{2}:\d{2}(?:\s?[AP]M)?\b", re.IGNORECASE)
+DASHBOARD_SENT_HEADERS = frozenset(("sending", "transmit", "transmitted", "transmission", "transmisja"))
+DASHBOARD_RECEIVED_HEADERS = frozenset(("receiving", "receive", "received", "reception", "odbiór"))
 _showing_chart = False
 
 
@@ -92,20 +96,31 @@ def dashboard_samples(chart):
             continue
         entries = iter(obj.children)
         header = next(entries, None)
-        if not header or header.childCount != 3 or getattr(header.firstChild, "name", None) != "Date":
+        if not header or header.childCount != 3:
             continue
+        columns = [" ".join((cell.name or "").casefold().split()) for cell in header.children]
+        if len(columns) != 3 or columns[0] != "date":
+            continue
+        sent_column = next((index for index in (1, 2) if columns[index] in DASHBOARD_SENT_HEADERS), None)
+        received_column = next((index for index in (1, 2) if columns[index] in DASHBOARD_RECEIVED_HEADERS), None)
+        if sent_column is None or received_column is None:
+            continue
+        directions = ((_("Sending"), sent_column), (_("Receiving"), received_column))
         rows = []
         for entry in islice(entries, 90):
             if entry.role != Role.TABLEROW or entry.childCount != 3:
                 continue
-            time_cell, sent_cell, received_cell = entry.children
-            time = DASHBOARD_TIME.search(time_cell.name or "")
-            sent = measurement(sent_cell.name)
-            received = measurement(received_cell.name)
-            if time and sent and received and not (TRANSFER_UNIT.search(sent) or TRANSFER_UNIT.search(received)):
-                # ASUSWRT stores the table's two traffic values in KB/s.
-                rows.append((f"{_('Sending')} — {time.group()}", f"{sent} KB/s"))
-                rows.append((f"{_('Receiving')} — {time.group()}", f"{received} KB/s"))
+            cells = entry.children
+            if len(cells) != 3:
+                continue
+            time = DASHBOARD_TIME.search(cells[0].name or "")
+            if not time:
+                continue
+            for label, column in directions:
+                value = measurement(cells[column].name)
+                if value and not TRANSFER_UNIT.search(value):
+                    # The dashboard table's traffic values are in KB/s.
+                    rows.append((f"{label} — {time.group()}", f"{value} KB/s"))
         return rows
     return []
 
@@ -120,7 +135,7 @@ def show_chart(controller):
 
     _anchor, title, groups = CHARTS[controller.path]
     rows = chart_rows(groups, controller.text_for_identifier)
-    if controller.path == "/GameDashboard.asp":
+    if controller.path == DASHBOARD_PATH:
         try:
             chart = controller.item_for_identifier("area_chart")
             if chart and chart.obj:

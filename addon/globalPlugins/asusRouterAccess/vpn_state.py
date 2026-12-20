@@ -96,3 +96,65 @@ def find_switch_sprite(target):
     except (AttributeError, COMError):
         pass
     return None
+
+
+def classify_rog_device_checkbox(pixels, width, height):
+    # This ROG control puts a square at the right edge of a wider click target.
+    # The empty square has a gray left edge, while the checked one has a red tick.
+    if not 12 <= height <= 30 or not 2.2 * height <= width <= 2.8 * height or len(pixels) != width * height:
+        return None
+    left = width - height
+    square = [pixels[y * width + x] for y in range(height) for x in range(left, width)]
+    if sum(color & 0xE0E0E0 == 0 for color in square) < len(square) * 0.6:
+        return None
+
+    def tick_color(color):
+        blue, green, red = color & 0xFF, (color >> 8) & 0xFF, color >> 16
+        return red >= 232 and 32 <= blue <= 88 and abs(green - blue) <= 3
+
+    red = [(x, y) for y in range(height) for x in range(height)
+           if tick_color(square[y * height + x])]
+    radius = max(1, round(height / 10))
+    on = (max(3, height * height // 50) <= len(red) <= height * height // 5
+          and all(any(abs(x - tx * height / 16) <= radius and abs(y - ty * height / 16) <= radius
+                      for x, y in red) for tx, ty in ((3, 8), (6, 11), (12, 5))))
+
+    def gray(color):
+        blue, green, red = color & 0xFF, (color >> 8) & 0xFF, color >> 16
+        return 132 <= blue <= 172 and max(blue, green, red) - min(blue, green, red) <= 3
+
+    empty_center = not any(square[y * height + x] & 0xE0E0E0 for y in range(2, height - 2)
+                           for x in range(2, height - 2))
+    off = empty_center and any(
+        sum(gray(pixels[y * width + x]) for y in range(1, height - 1)) >= (height - 2) * 0.75
+        for x in range(left - radius, left + radius + 1)
+    )
+    return on if on != off else None
+
+
+def visible_vpn_device_state(buffer, target):
+    if target is None or api.getFocusObject().treeInterceptor is not buffer:
+        return None
+    import screenBitmap
+
+    try:
+        child = target.firstChild
+        styles = set(getattr(child, "IA2Attributes", {}).get("class", "").split())
+        if "checkbox" in styles and len(styles.intersection({"on", "off"})) == 1:
+            return "on" in styles
+        bounds = target.location
+        if not bounds or not (12 <= bounds.height <= 30 and 2.2 * bounds.height <= bounds.width <= 2.8 * bounds.height):
+            return None
+        desktop = api.getDesktopObject()
+        y = bounds.top + bounds.height // 2
+        left = bounds.left + bounds.height
+        center = bounds.left + bounds.width - bounds.height // 2
+        if not all(hits_switch(desktop, target, x, y) for x in (left, center)):
+            return None
+        pixels = bytes(screenBitmap.ScreenBitmap(bounds.width, bounds.height).captureImage(*tuple(bounds)))
+        if api.getFocusObject().treeInterceptor is not buffer or not hits_switch(desktop, target, center, y):
+            return None
+        colors = [(r << 16) | (g << 8) | b for b, g, r in zip(pixels[0::4], pixels[1::4], pixels[2::4])]
+        return classify_rog_device_checkbox(colors, bounds.width, bounds.height)
+    except (AttributeError, COMError, OSError, RuntimeError, TypeError):
+        return None

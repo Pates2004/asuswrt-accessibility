@@ -666,6 +666,12 @@ msgstr "Łączny transfer"
 msgid "Traffic Analyzer measurements"
 msgstr "Pomiary analizatora ruchu"
 
+msgid "Traffic over time chart"
+msgstr "Wykres ruchu w czasie"
+
+msgid "Traffic breakdown chart"
+msgstr "Wykres udziału w ruchu"
+
 msgid "Total traffic"
 msgstr "Łączny ruch"
 
@@ -758,3 +764,39 @@ msgstr "Nie udało się odnaleźć przełącznika przekierowania portów."
 
 msgid "{title}, heading level {level}"
 msgstr "{title}, nagłówek poziomu {level}"
+
+msgid "Port forwarding rule"
+msgstr "Reguła przekierowania portów"
+
+msgid "Rule name"
+msgstr "Nazwa reguły"
+
+msgid "Protocol"
+msgstr "Protokół"
+
+msgid "External port"
+msgstr "Port zewnętrzny"
+
+msgid "Internal port"
+msgstr "Port wewnętrzny"
+
+msgid "Internal IP address"
+msgstr "Wewnętrzny adres IP"
+
+msgid "Source IP address"
+msgstr "Źródłowy adres IP"
+
+msgid "Select devices for this VPN profile"
+msgstr "Wybierz urządzenia dla tego profilu VPN"
+
+msgid "Close dialog"
+msgstr "Zamknij okno"
+
+msgid "Cancel editing the port forwarding rule"
+msgstr "Anuluj edycję reguły przekierowania portów"
+
+msgid "Choose a device for port forwarding"
+msgstr "Wybierz urządzenie do przekierowania portów"
+
+msgid "Select device for VPN"
+msgstr "Wybierz urządzenie do VPN"
